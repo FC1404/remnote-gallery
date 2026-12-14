@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".57" numOctaves="3" stitchTiles="stitch"/></filter><linearGradient id="blue" x2="0.35" y2="1"><stop stop-color="#257588"/><stop offset="1" stop-color="#abe3d1"/></linearGradient>
+<pattern id="slats" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="#172f37"/><rect width="4" height="10" fill="#c47b4d"/></pattern>
+</defs>
+<rect width="800" height="450" fill="url(#blue)"/>
+<path fill="#a14d33" d="M0 295 255 214V450H0Z"/>
+<path fill="#fff0cc" d="m110 185 217-88 363 83v270H110Z"/>
+<path fill="#d18259" d="M110 185 327 97V450H110Z"/>
+<path fill="#ffe5ba" d="M484 166V62L553 40 747 103V450H484Z"/>
+<path fill="#d17243" d="M484 62 553 40V450H484Z"/>
+<path fill="#ab492e" d="M553 40 747 103V450H553Z"/>
+<path fill="#ffb365" d="M553 40 747 103v11L553 52Z"/>
+<path fill="#213a3f" d="M586 96 715 134v109L586 214Z"/>
+<path fill="url(#slats)" d="M586 96 715 134v109L586 214Z"/>
+<path fill="#efb87d" d="M110 185 327 97 553 149v28L328 138 110 209Z"/>
+<path fill="#ffefc9" d="M78 173 314 74 568 136v26L314 107 78 198Z"/>
+<path fill="#d69564" d="M78 173 314 74v33L78 198Z"/>
+<path fill="#a05335" d="M110 190 314 107 553 162v14l-226-32-217 94Z"/>
+<path fill="#1c393d" d="M178 208 301 166V450H178Z"/>
+<path fill="#365659" d="M356 155 528 188V450H356Z"/>
+<path fill="#1d3639" d="M356 155 528 188v77L356 188Z"/>
+<path stroke="#fddaa6" stroke-width="6" d="M418 167V305M482 178V305M242 186V325"/>
+<path fill="#f5cd96" d="M0 315 384 218 800 288V450H0Z"/>
+<path fill="#d17746" d="M0 315 384 218V450H0Z"/>
+<path fill="#fff0c8" d="M384 218 800 288V450H384Z"/>
+<path fill="#8a3c2b" d="M0 366 384 288 800 337V450H0Z"/>
+<path fill="#d58a55" d="M384 288 800 337V450H384Z"/>
+<path fill="#793c2b" d="M384 288 800 337V401L384 315Z"/>
+<path fill="#18353b" d="M430 321 669 361V450H430ZM0 408 312 347v103H0Z"/>
+<path fill="#e69f65" d="M329 298 384 288v162h-55Z"/>
+<path fill="#ffebbc" d="M384 288 424 294v156H384ZM687 323 720 328v122h-33Z"/>
+<g fill="#163a3c"><path d="M78 449q-7-70-10-180h6q3 123 15 180Z"/>
+<path d="M72 278Q12 265 7 314q17-21 56-30Q9 322 51 388q-5-53 22-97 15 0 42 79 9-60-35-88 40 1 101 34-32-54-95-41 56-37 93-31-54-24-102 21 12-54 50-78-55 14-58 72-37-74-91-55 67 14 82 65-48-44-99-9 73-3 111 18Z"/></g>
+<rect width="800" height="450" filter="url(#grain)" opacity=".16" style="mix-blend-mode:overlay"/></svg>

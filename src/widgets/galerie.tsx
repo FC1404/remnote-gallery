@@ -1,0 +1,219 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { floatingPreview } from '../floatingPreview';
+import { floatingMenu } from '../overflow';
+import { renderWidget, usePlugin, useTrackerPlugin, WidgetLocation } from '@remnote/plugin-sdk';
+import { DocumentImage } from '../DocumentImage';
+import { Gallery, Card, defaultView, GalleryView } from '../Gallery';
+import { documentCode, readCover, writeCover } from '../documentCover';
+import { imageMode, ImageMode } from '../imageMode';
+
+const titleKey = (id: string) => 'gallery-title-v1-' + id;
+const viewKey = (id: string) => 'gallery-display-v1-' + id;
+const modesKey = (id: string) => 'gallery-image-modes-v1-' + id;
+type Modes = { defaultMode: ImageMode; overrides: Record<string, ImageMode> };
+
+function Widget() {
+  const plugin = usePlugin();
+  const openPreview = useMemo(() => floatingPreview(plugin), [plugin]);
+  const openOverflow = useMemo(() => floatingMenu(plugin), [plugin]);
+  const [revision, update] = useState(0);
+  const [styleError, setStyleError] = useState(false);
+  const refresh = () => update((n) => n + 1);
+  const gallery = useTrackerPlugin(
+    async (api) => {
+      try {
+        const ctx = await api.widget.getWidgetContext<WidgetLocation.UnderRemEditor>();
+        const parent = await api.rem.findOne(ctx.remId);
+        if (!parent) return null;
+        const name = (await api.storage.getSynced<string>(titleKey(parent._id)))?.trim() || 'Galerie';
+        const view = { ...defaultView, ...await api.storage.getSynced<GalleryView>(viewKey(parent._id)) };
+        const modes = await api.storage.getLocal<Modes>(modesKey(parent._id));
+        const list = await parent.getChildrenRem();
+        const rowText = parent.text || [];
+        const rowName = rowText.every(part => typeof part === 'string')
+          ? rowText.join('') : await api.richText.toString(rowText);
+        const cards = await Promise.all(
+          list.map(async (doc): Promise<Card | null> => {
+            if (!(await doc.isDocument())) return null;
+            const text = doc.text || [];
+            const plain = text.every((x) => typeof x === 'string');
+            const title =
+              (plain ? text.join('') : await api.richText.toString(text)) || 'Ohne Titel';
+            const cover = await readCover(api, doc);
+            if (modes) cover.mode = modes.overrides[doc._id] ?? modes.defaultMode;
+            return { id: doc._id, title, plain, cover };
+          }),
+        );
+        return { id: parent._id, name, view, modes, rowName, parentId: parent.parent,
+          childIds: list.map(child => child._id), cards: cards.filter((d): d is Card => !!d) };
+      } catch {
+        return null;
+      }
+    },
+    [revision],
+  );
+  const id = gallery?.id;
+  const showRow = gallery?.view.showRow;
+  useEffect(() => {
+    if (!id || showRow === undefined) return;
+    let active = true;
+    plugin.messaging.broadcast({ type: 'gallery-row', id, showRow }).then(
+      () => { if (active) setStyleError(false); },
+      () => { if (active) setStyleError(true); },
+    );
+    return () => { active = false; };
+  }, [plugin, id, showRow]);
+  if (gallery === undefined) return <div className="hint">Galerie wird geladen …</div>;
+  if (!gallery)
+    return (
+      <div className="hint">
+        Galerie konnte nicht geladen werden. <button onClick={refresh}>Erneut versuchen</button>
+      </div>
+    );
+  async function getDoc(id: string) {
+    const doc = await plugin.rem.findOne(id);
+    if (!doc || doc.parent !== gallery?.id || !(await doc.isDocument()))
+      throw Error('Das Dokument wurde verschoben oder ist nicht mehr verfügbar.');
+    return doc;
+  }
+  async function deleteDocument(card: Card) {
+    if (!gallery) return;
+    const ctx = await plugin.widget.getWidgetContext<WidgetLocation.UnderRemEditor>();
+    const parent = await plugin.rem.findOne(gallery.id);
+    if (ctx.remId !== gallery.id || !parent || !(await parent.hasPowerup('bildergalerie')))
+      throw Error('Die Galerie ist nicht mehr verfügbar. Lade die Ansicht neu.');
+    async function checkedDocument() {
+      const doc = await getDoc(card.id);
+      const text = doc.text || [];
+      const title = text.every(part => typeof part === 'string') ? text.join('') : await plugin.richText.toString(text);
+      if ((title || 'Ohne Titel') !== card.title)
+        throw Error('Das Dokument wurde umbenannt. Bitte prüfe die Kachel erneut.');
+      return doc;
+    }
+    const doc = await checkedDocument();
+    // The parent gallery's Powerup permission does not cover untagged children.
+    // Only mark the confirmed document. Never request a global delete scope.
+    const marked = await doc.hasPowerup(documentCode);
+    try {
+      if (!marked) await doc.addPowerup(documentCode);
+      const target = await checkedDocument();
+      if (!(await target.hasPowerup(documentCode))) throw Error('Das Dokument konnte nicht markiert werden.');
+      await target.remove();
+      if ((await parent.getChildrenRem()).some(child => child._id === card.id))
+        throw Error('Das Dokument wurde nicht gelöscht. Bitte prüfe die Löschberechtigung für Galeriedokumente.');
+    } catch (error) {
+      if (!marked) {
+        const remaining = await plugin.rem.findOne(card.id);
+        if (remaining && await remaining.hasPowerup(documentCode)) await remaining.removePowerup(documentCode);
+      }
+      if (/ReadCreateModifyDelete|permission level/i.test(String(error)))
+        throw Error('Die Löschberechtigung für Galeriedokumente fehlt. Lade das Plugin neu und prüfe seine Berechtigungen.');
+      throw error;
+    } finally {
+      refresh();
+    }
+  }
+  return (
+    <>
+    {styleError && <div role="alert">RemNote konnte die Sichtbarkeit der Dokumentenzeile nicht ändern.</div>}
+    <Gallery
+      openPreview={openPreview}
+      openOverflow={openOverflow}
+      key={gallery.id}
+      view={gallery.view}
+      defaultMode={gallery.modes?.defaultMode}
+      applyMode={async mode => {
+        // A single preference update applies to all current and future tiles.
+        await plugin.storage.setLocal(modesKey(gallery.id), { defaultMode: mode, overrides: {} });
+        refresh();
+      }}
+      deleteDocument={deleteDocument}
+      changeView={async (view) => {
+        await plugin.storage.setSynced(viewKey(gallery.id), view);
+        refresh();
+      }}
+      name={gallery.name}
+      rowName={gallery.rowName}
+      deleteGallery={async () => {
+        // Verify the exact gallery and its children again after confirmation.
+        const ctx = await plugin.widget.getWidgetContext<WidgetLocation.UnderRemEditor>();
+        const parent = await plugin.rem.findOne(gallery.id);
+        if (ctx.remId !== gallery.id || !parent || parent.parent !== gallery.parentId ||
+            !(await parent.hasPowerup('bildergalerie'))) {
+          throw Error('Die Galerie wurde verschoben oder entfernt. Bitte lade die Ansicht neu.');
+        }
+        const ids = new Set(gallery.childIds);
+        const current = await parent.getChildrenRem();
+        if (current.length !== ids.size || current.some(child => !ids.has(child._id))) {
+          refresh();
+          throw Error('Der Inhalt der Galerie hat sich geändert. Prüfe ihn vor dem Löschen erneut.');
+        }
+        // RemNote removes the whole subtree, including nested notes and images.
+        try {
+          await parent.remove();
+        } catch (error) {
+          if (/ReadCreateModifyDelete|permission level/i.test(String(error))) {
+            throw Error('Die Löschberechtigung für Galerien fehlt. Lade das aktualisierte Plugin in RemNote neu und prüfe seine Berechtigungen.');
+          }
+          throw error;
+        }
+      }}
+      rename={async (name) => {
+        await plugin.storage.setSynced(titleKey(gallery.id), name);
+        refresh();
+      }}
+      cards={gallery.cards}
+      renderDocumentImage={(cover, overlayOpen, rounded) => (
+        <DocumentImage key={JSON.stringify([cover.imageId, cover.documentImage?.imgId, cover.src])}
+          cover={cover} overlayOpen={overlayOpen} rounded={rounded} />
+      )}
+      open={async (card) => {
+        await (await getDoc(card.id)).openRemAsPage();
+      }}
+      save={async (card, title, cover) => {
+        let doc;
+        if (!card) {
+          const parent = await plugin.rem.findOne(gallery.id);
+          if (!parent) throw Error('Galerie nicht gefunden.');
+          doc = await plugin.rem.createRem();
+          if (!doc) throw Error('Dokument konnte nicht erstellt werden. Prüfe die Plugin-Rechte.');
+          await doc.setParent(parent._id);
+          await doc.setText([title]);
+          await doc.setIsDocument(true);
+        } else {
+          doc = await getDoc(card.id);
+        }
+        if (card && title !== card.title) {
+          const text = doc.text || [];
+          if (
+            !card.plain ||
+            !text.every((x) => typeof x === 'string') ||
+            (text.join('') || 'Ohne Titel') !== card.title
+          )
+            throw Error('Der Titel wurde bearbeitet. Bitte direkt in RemNote umbenennen.');
+          await doc.setText([title]);
+        }
+        if (cover !== card?.cover && (cover.src || card?.cover.src || card?.cover.hiddenId)) {
+          try {
+            if (card && gallery.modes && imageMode(cover) !== imageMode(card.cover) && cover.src === card.cover.src) {
+              const key = modesKey(gallery.id);
+              const modes = await plugin.storage.getLocal<Modes>(key) || gallery.modes;
+              const overrides = {...modes.overrides};
+              if (imageMode(cover) === modes.defaultMode) delete overrides[card.id];
+              else overrides[card.id] = imageMode(cover);
+              await plugin.storage.setLocal(key, {...modes, overrides});
+              return;
+            }
+            return await writeCover(plugin, doc, card?.cover || {}, cover);
+          } catch (error) {
+            if (!card) return 'Dokument angelegt. Bitte füge das Titelbild über ⋯ erneut hinzu.';
+            throw error;
+          } finally { refresh(); }
+        }
+        refresh();
+      }}
+    />
+    </>
+  );
+}
+renderWidget(Widget);

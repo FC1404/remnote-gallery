@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bildergalerie für RemNote</title>
+    <link rel="stylesheet" href="App.css" />
+  </head>
+  <body>
+    <script type="module">
+      const name = new URLSearchParams(location.search).get('widgetName');
+      if (name === 'index' || name === 'galerie' || name === 'kachelmenue' || name === 'galeriemenue' || name === 'bildvorschau') {
+        await import('./' + name + '-sandbox.js');
+      } else if (window === window.top && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+        location.replace('./Vorschau.html');
+      }
+    </script>
+  </body>
+</html>

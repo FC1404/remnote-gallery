@@ -1,0 +1,27 @@
+{
+  "name": "remnote-galerie",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "tsc && node build.mjs",
+    "start": "node server.mjs",
+    "validate": "remnote-plugin validate"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@remnote/plugin-sdk": "^0.0.46",
+    "@types/react": "^17.0.94",
+    "@types/react-dom": "^17.0.26",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "react": "^17.0.2",
+    "react-dom": "^17.0.2",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "author": "FC1404",
+  "repository": "github:FC1404/remnote-gallery",
+  "engines": {
+    "node": ">=22"
+  }
+}

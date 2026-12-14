@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "id": "remnote-bildergalerie-lokal",
+  "name": "Bildergalerie",
+  "author": "FC1404",
+  "repoUrl": "https://github.com/FC1404/remnote-gallery",
+  "version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "theme": [],
+  "enableOnMobile": false,
+  "description": "Zeige Unterdokumente als Bildergalerie mit Titelbildern und vergrößerter Vorschau. Füge eine Galerie mit /Galerie ein.",
+  "requestNative": false,
+  "requiredScopes": [
+    {
+      "type": "All",
+      "level": "ReadCreateModify"
+    },
+    {
+      "type": "Powerup",
+      "powerupCode": "bildergalerie",
+      "level": "ReadCreateModifyDelete"
+    },
+    {
+      "type": "Powerup",
+      "powerupCode": "bildergalerie-dokument",
+      "level": "ReadCreateModifyDelete"
+    }
+  ],
+  "unlisted": true
+}
