@@ -1,15 +1,26 @@
 import { AppEvents, declareIndexPlugin, ReactRNPlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { sectionCode, documentCode } from '../documentCover';
 import { menuWidth, settingsWidth } from '../overflow';
+import { initializeGalleryView, registerGallerySettings } from '../galleryPreferences';
 
 const code = 'bildergalerie';
 
 // Only the index widget may register CSS. Limit the rule to the matching Rem
 // and only while a plugin frame is mounted next to the editable row.
-function rowStyle(id: string, show: boolean) {
+function rowStyle(id: string, show: boolean, documentIds: string[]) {
   if (show) return '/* Native Zeile sichtbar */';
+  const row = `[data-node-id]:has(.rn-editor__rem[data-rem-id="${CSS.escape(id)}"]):has(+ [data-plugin-node-id] iframe)`;
+  const targets = [row];
+  // The desktop editor mounts each Rem in a separate container. Match the editor
+  // containing this widget, regardless of the order in which rows were mounted.
+  if (documentIds.length) {
+    const gallery = `[data-rem-container-id="${CSS.escape(id)}"]`;
+    const docs = documentIds.map(doc => `[data-rem-container-id="${CSS.escape(doc)}"]`).join(',');
+    const editor = `:has(> ${gallery} > [data-plugin-node-id] iframe)`;
+    targets.push(`${editor} > [data-container-node-id]:is(${docs})`);
+  }
   return `
-    [data-node-id]:has(.rn-editor__rem[data-rem-id="${CSS.escape(id)}"]):has(+ [data-plugin-node-id] iframe) {
+    ${targets.join(',\n')} {
       height: 0 !important;
       min-height: 0 !important;
       max-height: 0 !important;
@@ -24,10 +35,11 @@ function rowStyle(id: string, show: boolean) {
 async function activate(plugin: ReactRNPlugin) {
   plugin.event.addListener(AppEvents.MessageBroadcast, undefined, async ({ message }) => {
     if (message?.type !== 'gallery-row') return;
-    const { id, showRow } = message;
+    const { id, showRow, documentIds = [] } = message;
     if (typeof id !== 'string' || !id || typeof showRow !== 'boolean') return;
+    if (!Array.isArray(documentIds) || !documentIds.every(doc => typeof doc === 'string' && doc)) return;
     try {
-      await plugin.app.registerCSS('gallery-row-' + id, rowStyle(id, showRow));
+      await plugin.app.registerCSS('gallery-row-' + id, rowStyle(id, showRow, documentIds));
     } catch {
       await plugin.app.toast('Die Galerie konnte die Sichtbarkeit der Dokumentenzeile nicht ändern.');
     }
@@ -110,6 +122,7 @@ async function activate(plugin: ReactRNPlugin) {
     powerupFilter: code,
     dimensions: { height: 'auto', width: '100%' },
   });
+  await registerGallerySettings(plugin);
   await plugin.app.registerCommand({
     id: 'galerie-einfuegen',
     name: 'Galerie einfügen',
@@ -123,7 +136,10 @@ async function activate(plugin: ReactRNPlugin) {
         // Keep existing text, references and formatting intact.
         if (!rem.text?.some((part) => typeof part !== 'string' || part.trim().length > 0))
           await rem.setText(['Galerie']);
-        if (!(await rem.hasPowerup(code))) await rem.addPowerup(code);
+        if (!(await rem.hasPowerup(code))) {
+          await initializeGalleryView(plugin, rem._id);
+          await rem.addPowerup(code);
+        }
       } catch {
         await plugin.app.toast(
           'Die Galerie konnte nicht eingefügt werden. Bitte prüfe die Schreibrechte für diese Zeile.',
