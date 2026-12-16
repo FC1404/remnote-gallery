@@ -346,7 +346,7 @@ try {
   await settings(page).click();
   await button(page,'Dokumentenzeile einblenden').waitFor();
   assert.deepEqual(await page.locator('.settings-menu button').allTextContents(), [
-    'Dokumentenzeile einblenden','Dokumententitel ausblenden','Bilddarstellung','Bildvorschau bei Hover deaktivieren','Vorschaugröße','Galerie sperren','Galerie löschen'
+    'Dokumentenzeile einblenden','Dokumententitel ausblenden','KachelgrößeMittel','Bilddarstellung','Bildvorschau bei Hover deaktivieren','Vorschaugröße','Galerie sperren','Galerie löschen'
   ]);
   assert.equal(await page.locator('.settings-menu hr').count(),1);
   await screenshot('Einstellungen');
@@ -505,7 +505,7 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('remnote-gallery-demo-v1')).cards.length),0);
   const manifestResponse = await fetch(url + '/manifest.json');
   assert.equal(manifestResponse.status, 200);
-  const {requiredScopes} = await manifestResponse.json();
+  const {requiredScopes, id: pluginId} = await manifestResponse.json();
   assert.deepEqual(requiredScopes.filter(s => s.level === 'ReadCreateModifyDelete'), [
     { type: 'Powerup', powerupCode: 'bildergalerie', level: 'ReadCreateModifyDelete' },
     { type: 'Powerup', powerupCode: 'bildergalerie-dokument', level: 'ReadCreateModifyDelete' }
@@ -516,7 +516,7 @@ try {
     document.body.innerHTML = '';
     document.body.className = '';
   });
-  await page.evaluate(({url, requiredScopes}) => {
+  await page.evaluate(({url, requiredScopes, pluginId}) => {
     window.grantedScopes = requiredScopes;
     window.calls = [];
     window.invalidCSS = [];
@@ -528,7 +528,33 @@ try {
     window.counter = 0;
     window.storage = {};
     window.synced = {};
+    window.pluginSettings = {};
     window.galleryId = 'a';
+    // RemNote mounts one container per Rem. Sibling containers can be recycled in any order.
+    window.folded = {};
+    window.drawRows = () => {
+      if (galleryId !== 'first') return;
+      const container = document.getElementById('gallery-container');
+      container.querySelectorAll('.native-child').forEach(el => el.remove());
+      for (const child of Object.values(docs).filter(d => d.parent === galleryId)) {
+        const node = document.createElement('div');
+        node.className = 'container-node native-child';
+        node.dataset.containerNodeId = 'node-' + child._id;
+        node.dataset.remContainerId = child._id;
+        node.hidden = !!folded[galleryId];
+        const content = document.createElement('div');
+        content.dataset.nodeId = 'node-' + child._id;
+        content.style.minHeight = '28px';
+        const line = document.createElement('div');
+        line.className = 'rem rn-editor__rem';
+        line.dataset.remId = child._id;
+        line.textContent = child.text[0] || 'Untitled Document';
+        content.appendChild(line);
+        node.appendChild(content);
+        if (window.reverseMount) container.prepend(node);
+        else container.appendChild(node);
+      }
+    };
     function reply(target, extra) {
       target.postMessage({ isIntendedForRemNoteAPIPlugin: true, ...extra }, '*');
     }
@@ -613,6 +639,14 @@ try {
         case 'getFocusedRem':
           response = docs[focusId];
           break;
+        case 'registerDropdownSetting':
+        case 'registerNumberSetting':
+          if (evt.source === document.querySelector('#index').contentWindow)
+            pluginSettings[a.id] ??= a.defaultValue;
+          break;
+        case 'getSetting':
+          response = pluginSettings[a.settingId];
+          break;
         case 'getWidgetContext':
           response = evt.source === document.querySelector('#kachelmenue, #galeriemenue, #bildvorschau')?.contentWindow
             ? { floatingWidgetId: window.popupId, widgetInstanceId: 88 }
@@ -665,9 +699,28 @@ try {
           break;
         case 'setIsDocument':
           doc.isDocument = a.isDocument;
+          if (doc.parent === galleryId) {
+            folded[galleryId] = false;
+            drawRows();
+          }
+          break;
+        case 'collapse':
+        case 'expand':
+        case 'setIsCollapsed':
+          if (!docs[a.portalId]) break;
+          folded[id] = a.isCollapsed ?? m.endsWith('.collapse');
+          if (id === galleryId) drawRows();
+          break;
+        case 'isCollapsed':
+          response = !!docs[a.portalId] && !!folded[id];
           break;
         case 'setParent':
           doc.parent = a.parentId;
+          if (doc.parent === 'first') {
+            drawRows();
+            const line = document.querySelector('#gallery-container [data-rem-container-id="'+id+'"]');
+            window.heightAtInsertion = line.getBoundingClientRect().height;
+          }
           doc.order = a.positionAmongstSiblings === 0 ? -counter : counter;
           break;
         case 'hasPowerup':
@@ -725,38 +778,289 @@ try {
     window.mount = (name) => {
       const f = document.createElement('iframe');
       f.id = name;
-      f.src = url + '/?widgetName=' + name + '&pluginId=remnote-bildergalerie-lokal';
+      f.src = url + '/?widgetName=' + name + '&pluginId=' + pluginId;
       f.style = 'width:100%;height:1px;border:none;display:block';
       if(name==='galerie') {
         document.querySelector('#gallery-container')?.remove();
         const container=document.createElement('div');
         container.id='gallery-container';
-        container.innerHTML='<div data-node-id="node" style="min-height:28px"><div class="rem rn-editor__rem" data-rem-id="'+galleryId+'">● Galerie</div></div><div data-plugin-node-id="node"></div>';
-        container.lastElementChild.appendChild(f);
+        container.innerHTML='<div class="container-node" data-container-node-id="node" data-rem-container-id="'+galleryId+'"><div data-node-id="node" style="min-height:28px"><div class="rem rn-editor__rem" data-rem-id="'+galleryId+'">● Galerie</div></div><div data-plugin-node-id="node"></div><div class="flattened-children-node" data-children-node-id="node"></div></div>';
+        container.querySelector('[data-plugin-node-id]').appendChild(f);
         document.body.appendChild(container);
+        drawRows();
       } else document.body.appendChild(f);
     };
     mount('index');
-  }, {url, requiredScopes});
+  }, {url, requiredScopes, pluginId});
   await page.waitForFunction(() => calls.some((c) => c[0].endsWith('registerCommand')));
   const config = await page.evaluate(() => calls.find((c) => c[0].endsWith('registerWidget') && c[1].fileName==='galerie')[1]);
   assert.ok(await page.evaluate(() => calls.some(([m,a])=>m.endsWith('registerWidget') && a.location==='FloatingWidget' && a.fileName==='kachelmenue')));
   assert.equal(config.location, 'UnderRemEditor');
   assert.equal(config.options.powerupFilter, 'bildergalerie');
+  assert.deepEqual(await page.evaluate(() => pluginSettings),{
+    'gallery-default-tile-size':'medium',
+    'gallery-tile-small-width':160, 'gallery-tile-small-height':128,
+    'gallery-tile-medium-width':208, 'gallery-tile-medium-height':154,
+    'gallery-tile-large-width':320, 'gallery-tile-large-height':218,
+    'gallery-preview-width':600, 'gallery-preview-height':400,
+  });
+  const dropdown = await page.evaluate(() => calls.find(([m])=>m.endsWith('.registerDropdownSetting'))[1]);
+  assert.equal(dropdown.title,'Kachelgröße für neue Galerien');
+  assert.deepEqual(dropdown.options.map(o => [o.label,o.value]), [
+    ['Klein','small'], ['Mittel','medium'], ['Groß','large'],
+  ]);
+  // Match RemNote's wrapping flex rows and unequal label lengths. The right edge
+  // of each control should coincide, without styling unrelated setting rows.
+  const alignment = await page.evaluate(() => {
+    const pane = document.createElement('div');
+    pane.style.cssText = 'position:absolute;top:0;left:0;font:14px sans-serif';
+    const settings = calls.filter(([m])=>/\.register(Number|Dropdown)Setting$/.test(m)).map(([,s])=>s);
+    for (const setting of [...settings, {title:'Andere Einstellung',description:'Fremdes Plugin'}]) {
+      const row = document.createElement('div');
+      row.className = 'rn-settings__setting settings-page__option';
+      row.dataset.cy = setting.title;
+      row.style.display = 'flex';
+      row.innerHTML = '<div hidden></div><div style="display:flex;flex-wrap:wrap;gap:16px;flex-grow:1">' +
+        '<div class="settings-page__text" style="flex:1 1 auto"><strong></strong><div></div></div>' +
+        (setting.options ? '<span style="display:flex"><button>Mittel</button></span>' :
+          '<span class="rn-number-input" style="display:flex;flex-direction:column-reverse"><div style="min-width:120px;display:flex"><input type="number" style="min-width:0;width:100%"></div></span>') +
+        '</div>';
+      row.querySelector('strong').textContent = setting.title;
+      row.querySelector('.settings-page__text > div').textContent = setting.description;
+      pane.appendChild(row);
+    }
+    document.body.appendChild(pane);
+    const outside = getComputedStyle(pane.lastElementChild.lastElementChild).display;
+    const sizes = [280,420,780].map(width => {
+      pane.style.width = width+'px';
+      const controls = [...pane.querySelectorAll('.settings-page__text + span > *')].slice(0,settings.length);
+      return controls.map(control=>Math.round(control.getBoundingClientRect().right - pane.getBoundingClientRect().right));
+    });
+    pane.remove();
+    return {outside,sizes};
+  });
+  assert.equal(alignment.outside,'flex');
+  for (const positions of alignment.sizes) assert.deepEqual(positions,Array(9).fill(0));
+  console.log('Alle neun Plugin-Felder bei 280, 420 und 780 px rechtsbündig, andere Einstellungen unverändert');
   await page.evaluate(() => window.action());
   await page.waitForFunction(() => docs.a.code === 'bildergalerie');
   assert.equal(await page.evaluate(() => docs.a.text[0]), 'Galerie');
+  const savedSize = id => page.evaluate(id => synced['gallery-display-v1-'+id]?.hoverSize,id);
+  const savedTileSize = id => page.evaluate(id => synced['gallery-display-v1-'+id]?.tileSize,id);
+  assert.equal(await savedTileSize('a'),'medium');
+  for (const size of ['small','large']) {
+    await page.evaluate(size => {
+      pluginSettings['gallery-default-tile-size'] = size;
+      docs[size] = { _id:size, text:[], parent:null, children:[] };
+      window.focusId = size;
+      action();
+    },size);
+    await page.waitForFunction(size => docs[size].code === 'bildergalerie',size);
+    assert.equal(await savedTileSize(size),size);
+  }
+  assert.equal(await savedTileSize('small'),'small');
+  assert.equal(await savedTileSize('a'),'medium');
   await page.evaluate(() => {
+    delete docs.small;
+    delete docs.large;
+    pluginSettings['gallery-default-tile-size'] = 'invalid';
+  });
+  assert.deepEqual(await savedSize('a'),{width:600,height:400});
+  await page.evaluate(() => {
+    pluginSettings['gallery-preview-width'] = -5;
+    pluginSettings['gallery-preview-height'] = '510';
+    docs.invalid = { _id:'invalid', text:[], parent:null, children:[] };
+    window.focusId = 'invalid';
+    action();
+  });
+  await page.waitForFunction(() => docs.invalid.code === 'bildergalerie');
+  assert.equal(await savedTileSize('invalid'),'medium');
+  console.log('Standard-Kachelgröße für neue Galerien, bisherige Größen und ungültige Auswahl OK');
+  assert.deepEqual(await savedSize('invalid'),{width:600,height:510});
+  await page.evaluate(() => {
+    delete docs.invalid;
+    pluginSettings['gallery-default-tile-size'] = 'medium';
+    pluginSettings['gallery-preview-width'] = 600;
+    pluginSettings['gallery-preview-height'] = 400;
     window.focusId = 'b';
     action();
   });
   await page.waitForFunction(() => docs.b.code === 'bildergalerie');
   assert.equal(await page.evaluate(() => docs.b.text[0]), 'Schule');
   await page.setViewportSize({ width: 640, height: 400 });
-  await page.evaluate(() => mount('galerie'));
   const root = page.frameLocator('#galerie');
+  await page.evaluate(() => {
+    pluginSettings['gallery-preview-width'] = 820;
+    pluginSettings['gallery-preview-height'] = 540;
+    docs.first = { _id:'first', text:[], parent:null, children:[] };
+    window.counter = 900;
+    window.focusId = window.galleryId = 'first';
+    action();
+  });
+  await page.waitForFunction(() => docs.first.code === 'bildergalerie');
+  assert.deepEqual(await savedSize('first'),{width:820,height:540});
+  await page.evaluate(() => {
+    pluginSettings['gallery-default-tile-size'] = 'large';
+    pluginSettings['gallery-preview-width'] = 960;
+    pluginSettings['gallery-preview-height'] = 700;
+    mount('galerie');
+  });
+  await settings(root).click();
+  await (await sizeEditor(root,[820,540])).save(710,490);
+  await page.waitForFunction(() => synced['gallery-display-v1-first'].hoverSize.width === 710);
+  const nativeRows = page.locator('#gallery-container .native-child');
+  const visibleRows = page.locator('#gallery-container .native-child:visible');
+  const addCard = async (label, header) => {
+    await (header ? topAdd(root) : button(root,'Neues Dokument')).click();
+    await root.getByLabel('Dokumenttitel').fill(label);
+    await button(root,'Erstellen').click();
+    await button(root,label).waitFor();
+  };
+  await addCard('Erstes Dokument',false);
+  assert.equal(await nativeRows.count(),1);
+  await nativeRows.first().waitFor({state:'hidden',timeout:2500});
+  assert.equal(await page.evaluate(() => heightAtInsertion), 0);
+  await page.waitForFunction(() => folded.first === true);
+  await addCard('Zweites Dokument',true);
+  await page.waitForFunction(() => folded.first === true);
+  await nativeRows.last().waitFor({state:'hidden',timeout:3000});
+  assert.equal(await visibleRows.count(),0);
+  assert.equal(await root.locator('.tile:not(.add)').count(),2);
+  await button(root,'Optionen für Erstes Dokument').click();
+  await (await sizeEditor(root,[710,490])).save(320,210);
+  await page.waitForFunction(() => synced['gallery-display-v1-first'].hoverOverrides?.rem901?.width === 320);
+  // An existing gallery from the previous test build can still be expanded on load.
+  await page.evaluate(() => {
+    folded.first = false;
+    const otherEditor = document.createElement('div');
+    otherEditor.id = 'other-editor';
+    otherEditor.appendChild(document.querySelector('.native-child').cloneNode(true));
+    otherEditor.firstChild.hidden = false;
+    document.body.appendChild(otherEditor);
+    mount('galerie');
+  });
+  await button(root,'Zweites Dokument').waitFor();
+  await page.waitForFunction(() => folded.first === true);
+  assert.equal(await visibleRows.count(),0);
+  assert.equal(await page.locator('#other-editor .native-child').isVisible(),true);
+  await page.locator('#other-editor').evaluate(el => el.remove());
+  await settings(root).click();
+  const changedGallery = await sizeEditor(root,[710,490]);
+  await button(changedGallery.form,'Standard · 820 × 540').click();
+  await page.waitForFunction(() => synced['gallery-display-v1-first'].hoverSize.width === 820);
+  assert.deepEqual(await savedSize('a'),{width:600,height:400});
+  await button(root,'Optionen für Erstes Dokument').click();
+  const changedTile = await sizeEditor(root,[320,210]);
+  await button(changedTile.form,'Galeriegröße übernehmen').click();
+  await page.waitForFunction(() => !synced['gallery-display-v1-first'].hoverOverrides.rem901);
+  await button(root,'Optionen für Erstes Dokument').click();
+  const inheritedTile = await sizeEditor(root,[820,540]);
+  await button(inheritedTile.form,'Speichern').click();
+  await inheritedTile.form.waitFor({state:'detached'});
+  console.log('Plugin-Standard, getrennte Galerien, Kachel-Ausnahme und Zurücksetzen nach Neuladen OK');
+  const pickTileSize = async (before, after, size, floating = false) => {
+    const menuRoot = floating ? page.frameLocator('#galeriemenue') : root;
+    await settings(root).click();
+    await button(menuRoot,'Kachelgröße').click();
+    assert.deepEqual(await menuRoot.locator('.settings-menu [aria-pressed]').allTextContents(),['Klein','Mittel','Groß']);
+    assert.equal(await button(menuRoot,before).getAttribute('aria-pressed'),'true');
+    await button(menuRoot,after).click();
+    await root.locator('.gallery[data-tile-size="'+size+'"]').waitFor();
+    assert.equal(await page.evaluate(()=>synced['gallery-display-v1-first'].tileSize),size);
+  };
+  const checkTiles = async (width,height) => {
+    await page.waitForFunction(([w,h]) => {
+      const tiles = document.querySelector('#galerie').contentDocument.querySelectorAll('.tile');
+      return tiles.length === 3 && Array.from(tiles).every(t => t.offsetWidth === w && t.offsetHeight === h);
+    }, [width,height], {timeout:3000});
+  };
+  const setTileField = async (key,value) => page.evaluate(([key,value]) => {
+    const listenerKey = 'gallery-tile-' + key;
+    pluginSettings[listenerKey] = value;
+    document.querySelector('#galerie').contentWindow.postMessage({
+      isIntendedForRemNoteAPIPlugin:true, eventId:'setting.changed', listenerKey, args:{},
+    }, '*');
+  }, [key,value]);
+  const originalTiles = await positions(root);
+  await pickTileSize('Mittel','Klein','small');
+  await checkTiles(160,128);
+  const firstOptions = button(root,'Optionen für Erstes Dokument');
+  await firstOptions.click();
+  const firstMenu = await root.locator('.options .menu').boundingBox();
+  assert.ok(firstMenu.x >= (await root.locator('.gallery').boundingBox()).x && firstMenu.width === 210);
+  await button(root,'Dokument löschen').click();
+  const dialog = root.locator('.document-confirm');
+  await dialog.waitFor();
+  assert.ok(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth));
+  await button(dialog,'Abbrechen').click();
+  await setTileField('small-width',172);
+  await checkTiles(172,128);
+  await setTileField('small-height',145);
+  await checkTiles(172,145);
+  await toggle(root,'Dokumententitel ausblenden');
+  await checkTiles(172,109);
+  await toggle(root,'Dokumententitel einblenden');
+  await checkTiles(172,145);
+  await page.evaluate(()=>{window.withOverlay=true; mount('galerie');});
+  await checkTiles(172,145);
+  await firstOptions.click();
+  const smallMenu = page.frameLocator('#kachelmenue').locator('.floating-card-menu');
+  await smallMenu.waitFor();
+  const smallBox = await smallMenu.boundingBox();
+  assert.ok(smallBox.x >= (await root.locator('.gallery').boundingBox()).x && smallBox.width === 210);
+  await smallMenu.press('Escape');
+  await page.locator('#kachelmenue').waitFor({state:'detached'});
+  await pickTileSize('Klein','Groß','large',true);
+  await checkTiles(320,218);
+  await setTileField('large-height',226);
+  await checkTiles(320,226);
+  await setTileField('large-width',342);
+  await checkTiles(342,226);
+  await pickTileSize('Groß','Mittel','medium',true);
+  assert.deepEqual(await positions(root),originalTiles);
+  await setTileField('medium-width',240);
+  await checkTiles(240,154);
+  await setTileField('medium-height',176);
+  await checkTiles(240,176);
+  await setTileField('medium-height',0);
+  await checkTiles(240,154);
+  await setTileField('medium-width',208);
+  await root.locator('.gallery:not(.fixed-tiles)').waitFor();
+  assert.deepEqual(await positions(root),originalTiles);
+  assert.deepEqual(await savedSize('first'),{width:820,height:540});
+  await page.evaluate(()=>{window.withOverlay=false;pluginSettings['gallery-tile-medium-height']=154;});
+  console.log('Klein, Mittel, Groß: 6 Live-Maße, Titelzeile, Plus-Kachel, Menü und Neuladen OK');
+  await toggle(root,'Dokumentenzeile einblenden');
+  await nativeRows.first().waitFor();
+  await addCard('Drittes Dokument',false);
+  assert.ok(await page.evaluate(() => heightAtInsertion > 0));
+  assert.equal(await visibleRows.count(),3);
+  await toggle(root,'Dokumentenzeile ausblenden');
+  await nativeRows.last().waitFor({state:'hidden'});
+  await page.waitForFunction(() => folded.first === true);
+  await page.evaluate(() => {
+    folded.first = false;
+    window.reverseMount = true;
+    docs.plainNote = {_id:'plainNote',text:['Eigene Notiz'],parent:'first'};
+    mount('galerie');
+  });
+  await button(root,'Drittes Dokument').waitFor();
+  await nativeRows.last().waitFor({state:'hidden'});
+  assert.deepEqual(await visibleRows.allTextContents(),['Eigene Notiz']);
+  assert.equal(await page.evaluate(() => folded.first),false);
+  await toggle(root,'Dokumentenzeile einblenden');
+  await nativeRows.last().waitFor();
+  assert.equal(await visibleRows.count(),4);
+  await page.evaluate(() => {
+    for (const doc of Object.values(docs)) if (doc.parent === 'first') delete docs[doc._id];
+    delete docs.first;
+    window.counter = 0;
+    window.galleryId = 'a';
+    mount('galerie');
+  });
+  console.log('Erste Kacheln ohne Umschalten, sichtbare Zeile und separate Notizen OK');
   await button(root,'Galerie').waitFor();
-  const row=page.locator('#gallery-container > [data-node-id]');
+  const row=page.locator('#gallery-container > [data-rem-container-id] > [data-node-id]');
   await row.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(() => window.invalidCSS), []);
   assert.ok(await page.evaluate(() => calls.some(([method, args]) =>
@@ -1269,7 +1573,8 @@ try {
   await page.evaluate(() => { window.storage = {}; });
   await reload();
   await button(root, 'Testfehler').locator('img').waitFor();
-  assert.equal(await page.evaluate(() => calls.some(([m]) => /\.(expand|collapse|isCollapsed)$/.test(m))), false);
+  assert.equal(await page.evaluate(() => calls.some(([m,a]) =>
+    /\.(expand|collapse|isCollapsed|setIsCollapsed)$/.test(m) && !['first','a','b'].includes(a.remId))), false);
   assert.equal(await page.evaluate(() => calls.some(([m, a]) => m.endsWith('addPowerup') && a.powerupCode === 'galeriebild')), false);
   const snapshot = await page.evaluate(()=>JSON.stringify(docs));
   await page.evaluate(()=>{window.withOverlay=true;});

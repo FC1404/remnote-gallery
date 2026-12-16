@@ -1,9 +1,17 @@
 # Bildergalerie für RemNote
 
-Mit **/Galerie** verwandelst du eine Zeile in eine Galerie. Jedes direkt darunterliegende Dokument erscheint als Kachel. Klicke auf eine Kachel, um das Dokument zu öffnen.
+Mit **/Galerie** zeigst du die Unterdokumente einer RemNote-Zeile als Bildergalerie an. Jede Kachel zeigt das erste Bild des Dokuments und auf Wunsch seinen Titel. Halte die Maus über das Bild, um es zu vergrößern. Ein Klick öffnet das Dokument.
 
 **FC1404 · Deutsche Oberfläche · Desktop und Web**
 [English guide](#english-guide) · [Quellcode](https://github.com/FC1404/remnote-gallery)
+
+## Neu in Version 1.0.1
+
+- **Drei Kachelgrößen.** Wähle über das Reglersymbol **Kachelgröße → Klein, Mittel oder Groß**. Die Auswahl wird für jede Galerie gespeichert.
+- **Vorgaben für neue Galerien.** In den Plugin-Einstellungen wählst du die Startgröße und die maximalen Maße der Hover-Vorschau. Bestehende Galerien behalten ihre Auswahl. Wenn du dagegen die Pixelmaße einer Größenstufe änderst, übernehmen alle Galerien dieser Stufe die neuen Maße.
+- **Keine doppelten Dokumentzeilen.** Bei ausgeblendeter Dokumentenzeile bleiben die Dokumente schon ab der ersten Kachel unter der Galerie verborgen. Über **Dokumentenzeile einblenden** kannst du sie wieder anzeigen.
+
+Beim Update von 1.0.0 behalten bestehende Galerien ihre Einstellungen. Ohne eigene Größenwahl verwenden sie das bisherige flexible Raster **Mittel**. Die angeforderten Berechtigungen bleiben gleich.
 
 ## Erste Galerie anlegen
 
@@ -16,9 +24,13 @@ Mit **/Galerie** verwandelst du eine Zeile in eine Galerie. Jedes direkt darunte
 | Funktion | Bedienung |
 | --- | --- |
 | Zeile und Titel | Über das Reglersymbol lassen sich die ursprüngliche Zeile und die Kacheltitel einzeln einblenden. |
+| Kachelgröße für neue Galerien | Wähle in den Plugin-Einstellungen **Klein**, **Mittel** oder **Groß** als Startgröße. Voreingestellt ist **Mittel**. Bestehende Galerien behalten ihre Auswahl. |
+| Kachelgröße | Wähle pro Galerie **Klein**, **Mittel** oder **Groß**. Mit den sechs Feldern in den Plugin-Einstellungen änderst du Breite und Höhe für alle Galerien der jeweiligen Größe. Die Höhe enthält die Titelzeile. Ohne Titel wird die Kachel 36 Pixel niedriger. |
+| Maße in Pixeln | **Klein** 160 × 128, **Mittel** 208 × 154, **Groß** 320 × 218. Bei der Vorgabe für Mittel bleibt das bisherige flexible Raster mit mindestens 208 Pixeln Spaltenbreite und 16∶9-Bild erhalten. Eigene Maße sind fest, soweit der Platz ausreicht. Gib ganze Zahlen ab 96 für die Breite und ab 80 für die Höhe ein. Ungültige Werte werden einzeln durch die jeweilige Vorgabe ersetzt. |
 | Bilddarstellung | Wähle **Einpassen** für das ganze Bild, **Ausfüllen** für einen randlosen Ausschnitt oder **Dehnen** für eine Anpassung an die Kachel. Die Galerieauswahl ersetzt bisherige einzelne Darstellungsmodi. |
 | Hover-Vorschau | Halte die Maus 500 ms über eine Kachel. Mit **Esc** oder durch Verlassen der Kachel schließt sich die Vorschau. Über das Reglersymbol lässt sie sich abschalten. |
-| Vorschaugröße | Standardmäßig höchstens 600 × 400 Pixel. Über **⋯ → Vorschaugröße** kannst du für eine Kachel eigene Maße setzen. **Galeriegröße übernehmen** entfernt die Ausnahme. |
+| Standard für die Hover-Vorschau | In den Plugin-Einstellungen der Bildergalerie legst du die maximale Breite und Höhe der Hover-Vorschau in Pixeln fest. Vorgabe sind 600 × 400 Pixel. Änderungen gelten nur für neu erstellte Galerien. |
+| Vorschaugröße | Über **Reglersymbol → Vorschaugröße** änderst du die Maße einer Galerie. **Standard** stellt die Maße vom Zeitpunkt der Erstellung wieder her. Über **⋯ → Vorschaugröße** kannst du für eine Kachel eigene Maße setzen. **Galeriegröße übernehmen** entfernt die Ausnahme. |
 | Galerie sperren | Sperrt den Galerietitel und blendet die leere Kachel aus. Das **+** in der Kopfzeile bleibt verfügbar. Die Sperre ist kein Zugriffsschutz. |
 
 **Achtung beim Löschen.** Nach der Bestätigung entfernt **Dokument löschen** das ausgewählte Dokument mit allen Untereinträgen. **Galerie löschen** entfernt die gesamte zugehörige RemNote-Zeile mit allen darunterliegenden Inhalten, auch Notizen ohne Kachel. Prüfe deshalb zuerst die ursprüngliche Zeile. **Abbrechen** schließt die Rückfrage.
@@ -35,11 +47,15 @@ Mit **/Galerie** verwandelst du eine Zeile in eine Galerie. Jedes direkt darunte
 
 **Bildergalerie** displays direct child documents as image cards. The interface is in German. The plugin targets RemNote on desktop and web. Mobile support is disabled.
 
+**New in 1.0.1** — Choose a card size for each gallery and configure the starting size and hover preview limits for new galleries. Hidden document rows now stay hidden when you add the first card. Existing galleries keep their preferences and use the original flexible medium layout by default. This update requests no additional permissions.
+
 1. Choose **/Galerie → Galerie einfügen** on a dedicated empty line. Click the heading to rename the gallery.
 2. Select **+** or **Neues Dokument**, enter a title, then choose, drop or paste an image. Click a card to open its document. The first image in a direct child line serves as the cover.
 3. Use the sliders for the whole gallery or **⋯** for one card. **Bilddarstellung** offers fit, cover and stretch. Applying a gallery-wide display mode replaces individual display modes.
-4. Hover for half a second to see the full image. **Vorschaugröße** sets maximum dimensions in pixels. The default is 600 × 400. Card overrides persist until you select **Galeriegröße übernehmen**. Press **Esc** to dismiss the preview.
+4. Hover for half a second to see the full image. Press **Esc** to dismiss it. The plugin settings let you set the maximum preview width and height in pixels for new galleries. They default to 600 × 400. In each gallery, use **Vorschaugröße** to change the size or **Standard** to restore the dimensions from when you created it. Card overrides persist until you select **Galeriegröße übernehmen**.
 5. The gallery lock protects the heading and hides the empty tile. The header **+** remains available. The lock does not restrict access.
+6. In plugin settings, **Kachelgröße für neue Galerien** sets the initial card size for new galleries. Existing galleries keep their selection.
+7. Under **Kachelgröße**, choose **Klein** (160 × 128 px), **Mittel** (default, 208 × 154 px) or **Groß** (320 × 218 px). The original medium preset retains its responsive columns and 16∶9 covers. Set custom widths and heights in the plugin settings. Changes apply to all galleries using the preset. Enter whole pixels, at least 96 wide and 80 tall. Hiding titles removes 36 px from the height.
 
 **Deletion is recursive.** After confirmation, **Dokument löschen** removes the document and its descendants. **Galerie löschen** removes the entire gallery line and everything below it, including notes without cards. **Abbrechen** cancels.
 

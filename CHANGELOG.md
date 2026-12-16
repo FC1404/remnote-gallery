@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.1
+
+### Added
+
+- Choose small, medium or large cards per gallery. Customize the width and height of each preset across all galleries.
+- Set the initial card size and hover preview dimensions for new galleries. Existing galleries keep their selections and individual card overrides.
+
+### Fixed
+
+- Keep native document rows hidden from the first card onward when the gallery row is hidden. Leave separate notes visible.
+- Align the nine gallery controls in plugin settings and keep card menus usable on small tiles.
+
+The plugin ID, slash command, Powerup codes and requested permissions are unchanged.
+
 ## 1.0.0
 
 First unlisted submission package, based on the local 0.10.0 prototype.

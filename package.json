@@ -1,6 +1,6 @@
 {
   "name": "remnote-galerie",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "test": "node test.mjs",
     "build": "tsc && node build.mjs",
