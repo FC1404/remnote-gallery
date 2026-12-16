@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { MenuSelect, PreviewSizeForm } from './PreviewSizeForm';
 import { Icon } from './icons';
 import { CardActions, imageChoices } from './cardActions';
-import type { GalleryView } from './Gallery';
+import { GalleryView, tilePresets, tileSizes } from './galleryPreferences';
 import type { ImageMode } from './imageMode';
 
 export type SettingsInfo = {
@@ -15,8 +15,7 @@ export type SettingsInfo = {
 
 export function SettingsPanel({ info, select }: { info: SettingsInfo; select: MenuSelect }) {
   const { view, commonMode } = info;
-  const [sizing, setSizing] = useState(false);
-  const [allImages, setAllImages] = useState(false);
+  const [section, setSection] = useState<'main' | 'tiles' | 'images' | 'preview'>('main');
   const [menuHeight, setMenuHeight] = useState(0);
   if (menuHeight) return (
     <div className="delete-panel" role="alertdialog"
@@ -42,8 +41,20 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
   );
   return (
     <div className="menu settings-menu" role="group" aria-label="Galerieeinstellungen">
-      {sizing ? <PreviewSizeForm options={{gallery: view.hoverSize}} select={select} back={() => setSizing(false)} />
-      : allImages ? <>
+      {section === 'preview' ? <PreviewSizeForm options={{gallery: view.hoverSize, initial: view.initialHoverSize}} select={select} back={() => setSection('main')} />
+      : section === 'tiles' ? <>
+        <button type="button" className="tile-back" onClick={() => setSection('main')}>
+          <Icon name="back" />Kachelgröße
+        </button>
+        <hr />
+        {tileSizes.map((size, index) => (
+          <button type="button" key={size} aria-pressed={view.tileSize === size} onClick={() => select(size)}>
+            <span className="tile-glyph" aria-hidden="true"><i style={{width: 9 + index * 3}} /></span>
+            {tilePresets[size].label}
+            {view.tileSize === size && <span className="menu-mark"><Icon name="check" /></span>}
+          </button>
+        ))}
+      </> : section === 'images' ? <>
         <div className="mode-heading">Bilddarstellung für alle Kacheln</div>
         <CardActions items={imageChoices(commonMode)} select={select} />
       </> : <>
@@ -55,7 +66,11 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
         <Icon name="type" />
         {view.showTitles ? 'Dokumententitel ausblenden' : 'Dokumententitel einblenden'}
       </button>
-      <button type="button" onClick={() => setAllImages(true)}>
+      <button type="button" aria-label="Kachelgröße" onClick={() => setSection('tiles')}>
+        <Icon name="tiles" />Kachelgröße
+        <span className="menu-mark tile-current">{tilePresets[view.tileSize].label}<Icon name="chevron" size={15} /></span>
+      </button>
+      <button type="button" onClick={() => setSection('images')}>
         <Icon name="fit" />Bilddarstellung
         <span className="menu-mark"><Icon name="chevron" size={15} /></span>
       </button>
@@ -63,7 +78,7 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
         <Icon name="zoom" />
         {view.hoverPreview ? 'Bildvorschau bei Hover deaktivieren' : 'Bildvorschau bei Hover aktivieren'}
       </button>
-      <button type="button" onClick={() => setSizing(true)}>
+      <button type="button" onClick={() => setSection('preview')}>
         <Icon name="size" />Vorschaugröße
         <span className="menu-mark"><Icon name="chevron" size={15} /></span>
       </button>

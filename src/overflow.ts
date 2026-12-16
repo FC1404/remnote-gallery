@@ -55,7 +55,7 @@ export function floatingMenu(plugin: RNPlugin): OpenOverflow {
         if (!button || !frame || !Number.isFinite(frame.left) || !Number.isFinite(frame.top))
           throw Error('Keine Widgetposition');
         return {
-          left: Math.round(frame.left + button.right - (settings ? settingsWidth : menuWidth)),
+          left: Math.round(frame.left + (settings ? button.right - settingsWidth : panel.getBoundingClientRect().right - menuWidth)),
           top: Math.round(frame.top + button.bottom + (settings ? 5 : 4)),
         };
       }

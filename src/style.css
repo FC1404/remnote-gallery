@@ -110,7 +110,8 @@ svg {
   flex-shrink: 0;
 }
 .gallery {
-  --caption-height: 36px;
+  --full-caption: 36px;
+  --caption-height: var(--full-caption);
   --photo-min: 112px;
   --control-size: 28px;
   font-size: 14px;
@@ -120,7 +121,7 @@ svg {
 .gallery.titles-off { --caption-height: 0px; }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-width)), 1fr));
   gap: 12px;
   align-items: start;
 }
@@ -136,6 +137,35 @@ svg {
     background 0.15s;
   box-shadow: 0 2px 4px #0000000a;
 }
+.fixed-tiles .grid {
+  grid-template-columns: repeat(auto-fill, min(100%, var(--tile-width)));
+  --photo-min: calc(var(--tile-height) - var(--full-caption) - 2px);
+}
+.fixed-tiles .photo {
+  aspect-ratio: auto;
+  height: var(--photo-min);
+}
+.fixed-tiles .add {
+  height: calc(var(--photo-min) + var(--caption-height) + 2px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.fixed-tiles .add::after { display: none; }
+.fixed-tiles .caption { min-width: 0; overflow: hidden; }
+.fixed-tiles .tile.active { z-index: 3; }
+.fixed-tiles .options .menu { max-width: min(210px, calc(100cqw - 16px)); }
+.fixed-tiles .document-confirm {
+  justify-content: safe center;
+  gap: 3px;
+  padding: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fixed-tiles .document-confirm #document-delete-info { font-size: 12px; }
+.fixed-tiles .document-confirm .actions { gap: 4px; }
+.fixed-tiles .document-confirm .actions button { padding: 4px; font-size: 12px; }
+.fixed-tiles .editing .actions button { overflow-wrap: anywhere; }
+.fixed-tiles .upload { overflow-wrap: anywhere; }
 .tile:hover,
 .tile:focus-within {
   border-color: var(--sub);
@@ -309,6 +339,11 @@ svg {
   height: 16px;
 }
 .menu-mark { margin-left: auto; display: flex; }
+.tile-current { align-items: center; gap: 5px; font-size: 12px; color: var(--sub); }
+.settings-menu .tile-back { color: var(--sub); }
+.tile-glyph { display: grid; place-items: center; width: 16px; height: 16px; }
+.tile-glyph i { border: 1.5px solid var(--sub); border-radius: 2px; aspect-ratio: 4 / 3; }
+.settings-menu [aria-pressed=true] .tile-glyph i { border-color: var(--accent); }
 .menu button[aria-pressed=true] .menu-mark svg { color: var(--accent); }
 .menu button:disabled { opacity: .55; }
 .menu button:enabled:hover,

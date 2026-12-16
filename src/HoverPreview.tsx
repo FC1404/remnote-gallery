@@ -1,12 +1,12 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { defaultSize } from './galleryPreferences';
 
 export type HoverTarget = { size: PreviewSize; id: string; src: string; button: HTMLButtonElement; screenOffset: number };
 export type OpenPreview = (target: HoverTarget, fallback: () => void) => () => void;
 export type PreviewBox = { left: number; top: number; width: number; height: number };
 export type PreviewSize = Pick<PreviewBox, 'width' | 'height'>;
 
-export const defaultSize: PreviewSize = { width: 600, height: 400 };
 export function validSize(size: unknown): size is PreviewSize {
   if (!size || typeof size !== 'object') return false;
   const { width, height } = size as PreviewSize;

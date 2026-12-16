@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
-import { Gallery, Card, defaultView, GalleryView } from './Gallery';
+import { Gallery, Card } from './Gallery';
+import { defaultView, GalleryView } from './galleryPreferences';
 import { Icon } from './icons';
 import hills from './berge.svg';
 import house from './haus.svg';

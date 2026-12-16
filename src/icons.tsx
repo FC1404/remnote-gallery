@@ -1,5 +1,6 @@
 import React from 'react';
 const paths = {
+  tiles: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   size: 'M3 5h18v14H3zM6 9h12m-3-2 3 2-3 2M9 7 6 9l3 2M6 15h4',
   zoom: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6M6.5 10h7M10 6.5v7',
   chevron: 'M9 5l7 7-7 7',

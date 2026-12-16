@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { SettingsInfo, SettingsPanel } from './SettingsPanel';
-import { defaultSize, HoverPreview, HoverTarget, OpenPreview, PreviewSize, validSize } from './HoverPreview';
+import { HoverPreview, HoverTarget, OpenPreview, PreviewSize, validSize } from './HoverPreview';
+import { defaultSize, GalleryView, isTileSize, tilePresets } from './galleryPreferences';
 import { thumbnail } from './image';
 import { Icon } from './icons';
 import { CardActions, menuItems, OpenOverflow } from './cardActions';
@@ -19,13 +20,11 @@ export type Cover = {
   hiddenId?: string;
 };
 export type Card = { id: string; title: string; cover: Cover; plain?: boolean };
-export type GalleryView = { showRow: boolean; showTitles: boolean; locked: boolean; hoverPreview: boolean;
-  hoverSize: PreviewSize; hoverOverrides?: Record<string, PreviewSize> };
-export const defaultView: GalleryView = { showRow: false, showTitles: true, locked: false, hoverPreview: true, hoverSize: defaultSize };
 type Props = {
   openOverflow?: OpenOverflow;
   openPreview?: OpenPreview;
   view: GalleryView;
+  tileDimensions?: PreviewSize;
   changeView: (view: GalleryView) => Promise<void>;
   name: string;
   rename: (name: string) => Promise<void>;
@@ -44,7 +43,7 @@ function message(e: unknown) {
   if (e instanceof Error && !e.message.startsWith('Plugin Error')) return e.message;
   return 'Aktion fehlgeschlagen. Prüfe die Verbindung und die Schreibrechte.';
 }
-export function Gallery({ name, rename, cards, open, save, renderDocumentImage, view, changeView, deleteGallery,
+export function Gallery({ name, rename, cards, open, save, renderDocumentImage, view, tileDimensions, changeView, deleteGallery,
   deleteDocument, applyMode, defaultMode, rowName, openOverflow, openPreview }: Props) {
   const [settings, setSettings] = useState<{ info: SettingsInfo; remove: Props['deleteGallery'] } | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
@@ -61,6 +60,10 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
   function handleSettings(id?: string, size?: PreviewSize | null) {
     closeSettings();
     if (id === 'showRow' || id === 'showTitles' || id === 'locked' || id === 'hoverPreview') toggleView(id);
+    else if (isTileSize(id)) {
+      settingsButton.current?.focus({ preventScroll: true });
+      if (id !== view.tileSize) void run(() => changeView({ ...view, tileSize: id }));
+    }
     else if (id === 'hover-size') savePreviewSize(size);
     else if (id === 'delete-gallery' && settings) void run(settings.remove);
     else if (id === 'cancel' || !id) cancelDelete();
@@ -85,12 +88,16 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
     const anchor = panel?.parentElement;
     const gallery = panel?.closest<HTMLElement>('.gallery');
     const card = cards.find(c => c.id === menu);
-    if (!panel || !anchor || !gallery || !card || !openOverflow) return;
+    if (!panel || !anchor || !gallery || !card) return;
     let close: (() => void) | undefined;
     const fit = () => {
-      if (close) return;
       const bounds = gallery.getBoundingClientRect();
       const button = anchor.getBoundingClientRect();
+      // Narrow tiles still need room for the size form. Shift only the menu
+      // right if its left edge would be clipped by the gallery frame.
+      const shift = Math.max(0, bounds.left + 8 + panel.offsetWidth - button.right);
+      panel.style.right = -shift + 'px';
+      if (close || !openOverflow) return;
       const gap = 4;
       // Include the menu shadow when deciding whether to use the floating widget.
       let bottom = bounds.bottom - 18;
@@ -98,7 +105,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       // Stop at those images in the same column so they cannot cover actions.
       for (const image of gallery.querySelectorAll('.gallery-native')) {
         const box = image.getBoundingClientRect();
-        if (box.left >= button.right || box.right <= button.left) continue;
+        if (box.left >= button.right + shift || box.right <= button.right + shift - panel.offsetWidth) continue;
         if (box.top >= button.bottom) bottom = Math.min(bottom, box.top);
       }
       const below = Math.floor(bottom - button.bottom - gap);
@@ -121,6 +128,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       changes.disconnect();
       close?.();
       panel.style.removeProperty('max-height');
+      panel.style.removeProperty('right');
     };
   }, [menu, cards, view, openOverflow]);
   const [busy, setBusy] = useState(false);
@@ -237,7 +245,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
     if (size !== null && !validSize(size)) return;
     if (!card) {
       settingsButton.current?.focus({ preventScroll: true });
-      return run(() => changeView({ ...view, hoverSize: size ?? defaultSize }));
+      return run(() => changeView({ ...view, hoverSize: size ?? view.initialHoverSize ?? defaultSize }));
     }
     const hoverOverrides = { ...view.hoverOverrides };
     if (size === null) delete hoverOverrides[card.id];
@@ -403,8 +411,16 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       </div>
     </form>
   );
+  const { width, height } = tileDimensions ?? tilePresets[view.tileSize];
+  // Keep the original flexible grid with 16:9 photos at the factory medium setting.
+  const fluid = view.tileSize === 'medium' && width === tilePresets.medium.width && height === tilePresets.medium.height;
+  const tileStyle = {
+    '--tile-width': width + 'px',
+    '--tile-height': height + 'px',
+  } as React.CSSProperties;
   return (
-    <div className={'gallery' + (view.showTitles ? '' : ' titles-off')}>
+    <div className={'gallery' + (view.showTitles ? '' : ' titles-off') + (fluid ? '' : ' fixed-tiles')}
+      data-tile-size={view.tileSize} style={tileStyle}>
       <header className="gallery-header">
         {draft === null || view.locked ? (
           <h2>

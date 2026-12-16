@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { defaultSize, PreviewSize, validSize } from './HoverPreview';
+import { PreviewSize, validSize } from './HoverPreview';
+import { defaultSize } from './galleryPreferences';
 
-export type SizeOptions = { gallery: PreviewSize; tile?: boolean; override?: PreviewSize };
+export type SizeOptions = { gallery: PreviewSize; tile?: boolean; override?: PreviewSize; initial?: PreviewSize };
 export type MenuSelect = (action: string, size?: PreviewSize | null) => void;
 
 export function PreviewSizeForm({ options, select, back }: {
@@ -16,7 +17,7 @@ export function PreviewSizeForm({ options, select, back }: {
   const value = { width: Number(width), height: Number(height) };
   const valid = validSize(value);
   const title = tile ? 'Größe für diese Kachel' : 'Größe für die Galerie';
-  const reset = tile ? gallery : defaultSize;
+  const reset = tile ? gallery : options.initial ?? defaultSize;
   const dimensions = reset.width + ' × ' + reset.height;
   return (
     <form className="preview-size" aria-label={title} onSubmit={event => {
