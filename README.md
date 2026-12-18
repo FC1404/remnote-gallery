@@ -5,18 +5,18 @@ Mit **/Galerie** zeigst du die Unterdokumente einer RemNote-Zeile als Bildergale
 **FC1404 · Deutsche Oberfläche · Desktop und Web**
 [English guide](#english-guide) · [Quellcode](https://github.com/FC1404/remnote-gallery)
 
-## Neu in Version 1.0.1
+## Neu in Version 1.0.2
 
-- **Drei Kachelgrößen.** Wähle über das Reglersymbol **Kachelgröße → Klein, Mittel oder Groß**. Die Auswahl wird für jede Galerie gespeichert.
-- **Vorgaben für neue Galerien.** In den Plugin-Einstellungen wählst du die Startgröße und die maximalen Maße der Hover-Vorschau. Bestehende Galerien behalten ihre Auswahl. Wenn du dagegen die Pixelmaße einer Größenstufe änderst, übernehmen alle Galerien dieser Stufe die neuen Maße.
-- **Keine doppelten Dokumentzeilen.** Bei ausgeblendeter Dokumentenzeile bleiben die Dokumente schon ab der ersten Kachel unter der Galerie verborgen. Über **Dokumentenzeile einblenden** kannst du sie wieder anzeigen.
+- **Galerie ausblenden** findest du im Menü unter der Trennlinie direkt über **Galerie sperren**. Alle Kacheln verschwinden, auch **Neues Dokument**. Die Überschrift, das Reglersymbol und das **+** bleiben sichtbar.
+- **Zum Einblenden** klickst du auf das durchgestrichene Auge neben der Überschrift oder wählst **Galerie einblenden** im Menü. Alle Dokumente und Bilder bleiben erhalten.
+- **Zum Entsperren** klickst du auf das Schloss neben der Überschrift. Sind beide Symbole sichtbar, kannst du die Kacheln wieder einblenden und die Galerie dabei gesperrt lassen.
 
-Beim Update von 1.0.0 behalten bestehende Galerien ihre Einstellungen. Ohne eigene Größenwahl verwenden sie das bisherige flexible Raster **Mittel**. Die angeforderten Berechtigungen bleiben gleich.
+Die Galerie speichert Sichtbarkeit und Sperre unabhängig voneinander. Neue Galerien starten mit sichtbaren Kacheln. Beim Update bleiben bestehende Einstellungen erhalten. Es sind keine zusätzlichen Berechtigungen nötig.
 
 ## Erste Galerie anlegen
 
 1. Wähle in einer eigenen leeren Zeile **/Galerie → Galerie einfügen**. Der Text der Zeile ist zunächst ausgeblendet. Ein Klick auf die Überschrift ändert den Galerienamen.
-2. Wähle **+** oder **Neues Dokument**. Trage einen Titel ein und füge bei Bedarf ein Bild über die Dateiauswahl, per Drag-and-drop oder mit **Strg+V** ein.
+2. Wähle **+** oder **Neues Dokument**. Trage einen Titel ein und füge bei Bedarf ein Bild über die Dateiauswahl, per Drag-and-drop oder mit **Strg+V** (Mac **⌘+V**) ein.
 3. Um das Titelbild im Dokument zu ändern, ersetze das erste Bild in einer direkt untergeordneten Zeile. Alternativ kannst du **⋯ → Titelbild ändern** wählen.
 
 ## Ansicht einstellen
@@ -31,7 +31,8 @@ Beim Update von 1.0.0 behalten bestehende Galerien ihre Einstellungen. Ohne eige
 | Hover-Vorschau | Halte die Maus 500 ms über eine Kachel. Mit **Esc** oder durch Verlassen der Kachel schließt sich die Vorschau. Über das Reglersymbol lässt sie sich abschalten. |
 | Standard für die Hover-Vorschau | In den Plugin-Einstellungen der Bildergalerie legst du die maximale Breite und Höhe der Hover-Vorschau in Pixeln fest. Vorgabe sind 600 × 400 Pixel. Änderungen gelten nur für neu erstellte Galerien. |
 | Vorschaugröße | Über **Reglersymbol → Vorschaugröße** änderst du die Maße einer Galerie. **Standard** stellt die Maße vom Zeitpunkt der Erstellung wieder her. Über **⋯ → Vorschaugröße** kannst du für eine Kachel eigene Maße setzen. **Galeriegröße übernehmen** entfernt die Ausnahme. |
-| Galerie sperren | Sperrt den Galerietitel und blendet die leere Kachel aus. Das **+** in der Kopfzeile bleibt verfügbar. Die Sperre ist kein Zugriffsschutz. |
+| Galerie ausblenden | Verbirgt alle Kacheln. Das durchgestrichene Auge zeigt sie wieder an. Die Einstellung für die Dokumentenzeile bleibt unverändert. |
+| Galerie sperren | Sperrt den Galerietitel und blendet die leere Kachel aus. Das **+** in der Kopfzeile bleibt verfügbar. Ein Klick auf das Schloss hebt die Sperre auf. Die Sperre ist kein Zugriffsschutz. |
 
 **Achtung beim Löschen.** Nach der Bestätigung entfernt **Dokument löschen** das ausgewählte Dokument mit allen Untereinträgen. **Galerie löschen** entfernt die gesamte zugehörige RemNote-Zeile mit allen darunterliegenden Inhalten, auch Notizen ohne Kachel. Prüfe deshalb zuerst die ursprüngliche Zeile. **Abbrechen** schließt die Rückfrage.
 
@@ -47,7 +48,7 @@ Beim Update von 1.0.0 behalten bestehende Galerien ihre Einstellungen. Ohne eige
 
 **Bildergalerie** displays direct child documents as image cards. The interface is in German. The plugin targets RemNote on desktop and web. Mobile support is disabled.
 
-**New in 1.0.1** — Choose a card size for each gallery and configure the starting size and hover preview limits for new galleries. Hidden document rows now stay hidden when you add the first card. Existing galleries keep their preferences and use the original flexible medium layout by default. This update requests no additional permissions.
+**New in 1.0.2** — Select **Galerie ausblenden** to hide all cards, including the empty card. The heading, settings and **+** stay visible. Click the crossed-out eye or choose **Galerie einblenden** to restore the cards. Click the lock next to the heading to unlock the gallery. Each gallery remembers visibility and locking independently. Existing settings are preserved and no additional permissions are required.
 
 1. Choose **/Galerie → Galerie einfügen** on a dedicated empty line. Click the heading to rename the gallery.
 2. Select **+** or **Neues Dokument**, enter a title, then choose, drop or paste an image. Click a card to open its document. The first image in a direct child line serves as the cover.
@@ -74,6 +75,12 @@ The All scope allows reading, creating and editing Rems so the command can work 
 ![Example gallery with two documents](screenshots/gallery.png)
 
 [Hover preview](screenshots/hover.png) · [Individual preview size](screenshots/tile.png)
+
+### Galerie ausblenden und entsperren · Hide and unlock
+
+![Galerie ausblenden im Einstellungsmenü](screenshots/settings.png)
+
+![Kopfzeile mit durchgestrichenem Auge und Schloss](screenshots/hidden-locked.png)
 
 ## Build and test
 

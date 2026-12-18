@@ -58,7 +58,7 @@ try {
   const settings = root => button(root, 'Galerieeinstellungen');
   async function toggle(root, label) {
     await settings(root).click();
-    await button(root, label).click();
+    await button(root.locator('.settings-menu'), label).click();
     await root.locator('.settings-menu').waitFor({state:'detached'});
   }
   const checkHeader = async (root) => {
@@ -295,6 +295,32 @@ try {
   assert.equal(await button(page,'Galerie').isDisabled(),true);
   assert.equal(await page.locator('.tile.add').count(),0);
   await screenshot('Gesperrt');
+  await toggle(page, 'Galerie ausblenden');
+  await page.reload();
+  const header = page.locator('.gallery-header');
+  await button(header,'Galerie einblenden').waitFor();
+  assert.equal(await page.locator('.grid, .tile').count(),0);
+  assert.equal(await header.locator('.gallery-status').count(),2);
+  await screenshot('Ausgeblendet-und-gesperrt');
+  await button(header,'Galerie entsperren').click();
+  assert.equal(await button(header,'Galerie entsperren').count(),0);
+  assert.ok(await button(header,'Galerie').isEnabled());
+  assert.equal(await page.locator('.tile').count(),0);
+  await topAdd(page).click();
+  await page.getByLabel('Dokumenttitel').waitFor();
+  assert.equal(await page.locator('article').count(),0);
+  await button(page,'Abbrechen').click();
+  await toggle(page,'Galerie einblenden');
+  assert.equal(await header.locator('.gallery-status').count(),0);
+  assert.equal(await page.locator('article').count(),2);
+  assert.equal(await page.locator('.tile.add').count(),1);
+  await toggle(page,'Galerie ausblenden');
+  await toggle(page,'Galerie sperren');
+  await button(header,'Galerie einblenden').press('Enter');
+  assert.equal(await button(header,'Galerie einblenden').count(),0);
+  assert.ok(await button(header,'Galerie entsperren').isVisible());
+  assert.equal(await page.locator('article').count(),2);
+  assert.equal(await page.locator('.tile.add').count(),0);
   await topAdd(page).click();
   await page.getByLabel('Dokumenttitel').waitFor();
   await button(page,'Abbrechen').click();
@@ -346,9 +372,10 @@ try {
   await settings(page).click();
   await button(page,'Dokumentenzeile einblenden').waitFor();
   assert.deepEqual(await page.locator('.settings-menu button').allTextContents(), [
-    'Dokumentenzeile einblenden','Dokumententitel ausblenden','KachelgrößeMittel','Bilddarstellung','Bildvorschau bei Hover deaktivieren','Vorschaugröße','Galerie sperren','Galerie löschen'
+    'Dokumentenzeile einblenden','Dokumententitel ausblenden','KachelgrößeMittel','Bilddarstellung','Bildvorschau bei Hover deaktivieren','Vorschaugröße','Galerie ausblenden','Galerie sperren','Galerie löschen'
   ]);
   assert.equal(await page.locator('.settings-menu hr').count(),1);
+  assert.equal(await page.locator('.settings-menu hr + button').innerText(),'Galerie ausblenden');
   await screenshot('Einstellungen');
   await button(page,'Dokumententitel ausblenden').click();
   assert.equal(await page.locator('.caption').count(),0);
@@ -1166,6 +1193,25 @@ try {
     ['a', true, 'Testkarte'],
   );
   await button(root, 'Testkarte').locator('img').waitFor();
+  await page.evaluate(()=>{window.withOverlay=true;});
+  await settings(root).click();
+  await button(settingsRoot,'Galerie ausblenden').click();
+  await root.locator('.grid').waitFor({state:'detached'});
+  assert.ok(await page.evaluate(()=>synced['gallery-display-v1-a'].tilesHidden));
+  await switchGallery('b');
+  await root.locator('.grid').waitFor();
+  await switchGallery('a');
+  await button(root,'Galerie einblenden').waitFor();
+  assert.equal(await root.locator('.tile').count(),0);
+  await settings(root).click();
+  await button(settingsRoot,'Galerie sperren').click();
+  await button(root.locator('header'),'Galerie entsperren').click();
+  await page.waitForFunction(()=>synced['gallery-display-v1-a'].locked === false);
+  await button(root.locator('header'),'Galerie einblenden').click();
+  await button(root, 'Testkarte').locator('img').waitFor();
+  await root.locator('.tile.add').waitFor();
+  assert.equal(await root.locator('.gallery-status').count(),0);
+  await page.evaluate(()=>{window.withOverlay=false;});
   const beforeHiding = await photoBox(root);
   await toggle(root, 'Dokumententitel ausblenden');
   await root.locator('.titles-off').waitFor();

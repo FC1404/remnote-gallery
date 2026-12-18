@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2
+
+- Hide all cards from the gallery settings. The heading, settings and **+** remain available.
+- Restore the cards from the menu or click the crossed-out eye beside the heading.
+- Click the lock beside the heading to unlock the gallery. Visibility and locking are saved independently for each gallery.
+
+Existing galleries retain their settings. The plugin ID, storage keys and permissions are unchanged.
+
 ## 1.0.1
 
 ### Added
