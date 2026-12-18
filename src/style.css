@@ -112,7 +112,7 @@ svg {
 .gallery {
   --full-caption: 36px;
   --caption-height: var(--full-caption);
-  --photo-min: 112px;
+  --photo-height: calc(var(--tile-height) - var(--full-caption) - 2px);
   --control-size: 28px;
   font-size: 14px;
   padding: 7px 3px 10px;
@@ -121,7 +121,7 @@ svg {
 .gallery.titles-off { --caption-height: 0px; }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-width)), 1fr));
+  grid-template-columns: repeat(auto-fill, var(--tile-width));
   gap: 12px;
   align-items: start;
 }
@@ -137,35 +137,10 @@ svg {
     background 0.15s;
   box-shadow: 0 2px 4px #0000000a;
 }
-.fixed-tiles .grid {
-  grid-template-columns: repeat(auto-fill, min(100%, var(--tile-width)));
-  --photo-min: calc(var(--tile-height) - var(--full-caption) - 2px);
-}
-.fixed-tiles .photo {
-  aspect-ratio: auto;
-  height: var(--photo-min);
-}
-.fixed-tiles .add {
-  height: calc(var(--photo-min) + var(--caption-height) + 2px);
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.fixed-tiles .add::after { display: none; }
-.fixed-tiles .caption { min-width: 0; overflow: hidden; }
-.fixed-tiles .tile.active { z-index: 3; }
-.fixed-tiles .options .menu { max-width: min(210px, calc(100cqw - 16px)); }
-.fixed-tiles .document-confirm {
-  justify-content: safe center;
-  gap: 3px;
-  padding: 4px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.fixed-tiles .document-confirm #document-delete-info { font-size: 12px; }
-.fixed-tiles .document-confirm .actions { gap: 4px; }
-.fixed-tiles .document-confirm .actions button { padding: 4px; font-size: 12px; }
-.fixed-tiles .editing .actions button { overflow-wrap: anywhere; }
-.fixed-tiles .upload { overflow-wrap: anywhere; }
+[data-scroll-tiles] .grid { overflow-x: auto; }
+.tile.active { z-index: 3; }
+.narrow-tiles .options .menu { max-width: min(210px, calc(100cqw - 16px)); }
+.editing .actions button, .upload { overflow-wrap: anywhere; }
 .tile:hover,
 .tile:focus-within {
   border-color: var(--sub);
@@ -182,8 +157,7 @@ svg {
 .photo {
   display: flex;
   width: 100%;
-  aspect-ratio: 16/9;
-  min-height: var(--photo-min);
+  height: var(--photo-height);
   flex: none;
   background: var(--empty);
   color: var(--sub);
@@ -219,6 +193,8 @@ svg {
   height: 100% !important;
 }
 .caption {
+  min-width: 0;
+  overflow: hidden;
   height: var(--caption-height);
   padding: 0 10px;
   display: flex;
@@ -240,20 +216,14 @@ svg {
 .add {
   display: flex;
   gap: 5px;
-  min-height: calc(var(--photo-min) + var(--caption-height) + 2px);
+  height: calc(var(--photo-height) + var(--caption-height) + 2px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   width: 100%;
   box-shadow: none;
   background: transparent;
   font-weight: 450;
   color: var(--sub);
-}
-.add:after {
-  content: '';
-  position: relative;
-  display: block;
-  padding-bottom: calc(56.25% + var(--caption-height));
-  width: 0;
-  flex-shrink: 0;
 }
 .add:hover:enabled {
   background: var(--empty);
@@ -661,14 +631,15 @@ body.preview {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
-  gap: 7px;
-  padding: 7px;
+  gap: 3px;
+  padding: 4px;
+  overflow-wrap: anywhere;
   overflow: auto;
-  font-size: 14px;
+  font-size: 13px;
 }
-.document-confirm #document-delete-info { width: 100%; font-size: 13px; }
+.document-confirm #document-delete-info { width: 100%; font-size: 12px; }
 .document-confirm #document-delete-info span {
   display: block;
   white-space: nowrap;
@@ -676,8 +647,8 @@ body.preview {
   text-overflow: ellipsis;
 }
 .document-confirm #document-delete-info span + span { color: var(--sub); }
-.document-confirm .actions { justify-content: center; }
-.document-confirm .actions button { padding: 5px 9px; }
+.document-confirm .actions { justify-content: center; gap: 4px; }
+.document-confirm .actions button { padding: 4px; font-size: 12px; }
 .demo-row {
   display: flex;
   align-items: center;

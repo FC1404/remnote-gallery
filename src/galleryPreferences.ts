@@ -85,7 +85,7 @@ export async function registerGallerySettings(plugin: ReactRNPlugin) {
     await numberSetting({
       id: tileSetting(size, 'width'), title: title + ' – Breite (px)',
       defaultValue: preset.width,
-      description: size === 'medium' ? 'Ab 96 px. Bei 208 × 154 px bleibt das Raster flexibel.' : 'Mindestens 96 px.',
+      description: 'Feste Kachelbreite, mindestens 96 px.',
     });
     await numberSetting({
       id: tileSetting(size, 'height'), title: title + ' – Höhe (px)',

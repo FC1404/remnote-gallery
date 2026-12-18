@@ -412,14 +412,23 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
     </form>
   );
   const { width, height } = tileDimensions ?? tilePresets[view.tileSize];
-  // Keep the original flexible grid with 16:9 photos at the factory medium setting.
-  const fluid = view.tileSize === 'medium' && width === tilePresets.medium.width && height === tilePresets.medium.height;
+  // Only constrain overflow when even a single card cannot fit. Otherwise
+  // inline menus must be free to extend beyond the last row.
+  const galleryRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const gallery = galleryRef.current!;
+    const resize = new ResizeObserver(([entry]) => {
+      gallery.toggleAttribute('data-scroll-tiles', entry.contentRect.width < width);
+    });
+    resize.observe(gallery);
+    return () => resize.disconnect();
+  }, [width]);
   const tileStyle = {
     '--tile-width': width + 'px',
     '--tile-height': height + 'px',
   } as React.CSSProperties;
   return (
-    <div className={'gallery' + (view.showTitles ? '' : ' titles-off') + (fluid ? '' : ' fixed-tiles')}
+    <div ref={galleryRef} className={'gallery' + (view.showTitles ? '' : ' titles-off') + (width < 208 ? ' narrow-tiles' : '')}
       data-tile-size={view.tileSize} style={tileStyle}>
       <header className={view.tilesHidden && !edit ? 'gallery-header compact' : 'gallery-header'}>
         {draft === null || view.locked ? (
