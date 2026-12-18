@@ -59,7 +59,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
 
   function handleSettings(id?: string, size?: PreviewSize | null) {
     closeSettings();
-    if (id === 'showRow' || id === 'showTitles' || id === 'locked' || id === 'hoverPreview') toggleView(id);
+    if (id === 'showRow' || id === 'showTitles' || id === 'tilesHidden' || id === 'locked' || id === 'hoverPreview') toggleView(id);
     else if (isTileSize(id)) {
       settingsButton.current?.focus({ preventScroll: true });
       if (id !== view.tileSize) void run(() => changeView({ ...view, tileSize: id }));
@@ -266,7 +266,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       case 'fill': return run(() => save(card, card.title, { ...card.cover, mode: id }));
     }
   }
-  function toggleView(key: 'showRow' | 'showTitles' | 'locked' | 'hoverPreview') {
+  function toggleView(key: 'showRow' | 'showTitles' | 'tilesHidden' | 'locked' | 'hoverPreview') {
     closeSettings();
     settingsButton.current?.focus({ preventScroll: true });
     void run(() => changeView({ ...view, [key]: !view[key] }));
@@ -316,7 +316,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
   }
   const editing = !!edit || busy;
   const [hover, setHover] = useState<HoverTarget | null>(null);
-  const allowHover = view.hoverPreview && !editing && !settings && !menu && !deleting && draft === null;
+  const allowHover = !view.tilesHidden && view.hoverPreview && !editing && !settings && !menu && !deleting && draft === null;
   useEffect(() => {
     if (!allowHover || (hover && !cards.some(c => c.id === hover.id && c.cover.src === hover.src)))
       setHover(null);
@@ -421,16 +421,33 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
   return (
     <div className={'gallery' + (view.showTitles ? '' : ' titles-off') + (fluid ? '' : ' fixed-tiles')}
       data-tile-size={view.tileSize} style={tileStyle}>
-      <header className="gallery-header">
+      <header className={view.tilesHidden && !edit ? 'gallery-header compact' : 'gallery-header'}>
         {draft === null || view.locked ? (
-          <h2>
-            <button type="button" ref={titleButton} className={view.locked ? 'locked' : ''}
-              title={view.locked ? 'Galerie gesperrt' : 'Galerie umbenennen'}
-              disabled={view.locked || naming || editing}
-              onClick={() => { setMenu(null); setNameError(''); setDraft(name); }}>
-              <span>{name}</span><Icon name={view.locked ? 'lock' : 'edit'} size={13} />
-            </button>
-          </h2>
+          <div className="gallery-heading">
+            <h2>
+              <button type="button" ref={titleButton}
+                title={view.locked ? 'Galerie gesperrt' : 'Galerie umbenennen'}
+                disabled={view.locked || naming || editing}
+                onClick={() => { setMenu(null); setNameError(''); setDraft(name); }}>
+                <span>{name}</span>
+                {!view.locked && !view.tilesHidden && <Icon name="edit" size={13} />}
+              </button>
+            </h2>
+            {view.tilesHidden && (
+              <button type="button" className="gallery-status" disabled={editing}
+                title="Galerie einblenden" aria-label="Galerie einblenden"
+                onClick={() => toggleView('tilesHidden')}>
+                <Icon name="eyeOff" size={16} />
+              </button>
+            )}
+            {view.locked && (
+              <button type="button" className="gallery-status" disabled={editing}
+                title="Galerie entsperren" aria-label="Galerie entsperren"
+                onClick={() => toggleView('locked')}>
+                <Icon name="lock" size={14} />
+              </button>
+            )}
+          </div>
         ) : (
           <input className="title-input" aria-label="Galerietitel" autoFocus
             placeholder="Galerie" value={draft} onFocus={e => e.currentTarget.select()}
@@ -497,6 +514,9 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       {allowHover && hover && (
         <HoverPreview target={hover} openPreview={openPreview} dismiss={setHover} />
       )}
+      {view.tilesHidden ? (
+        edit && <div className="grid">{form}</div>
+      ) : (
       <div className="grid">
         {cards.map((card) =>
           edit?.card?.id === card.id ? (
@@ -589,6 +609,7 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }

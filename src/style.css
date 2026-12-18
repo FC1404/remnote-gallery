@@ -599,8 +599,26 @@ body.preview {
 .gallery-header h2 button:disabled {
   cursor: default;
 }
-.gallery-header h2 button.locked svg {
-  opacity: 1;
+.gallery-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.gallery-status {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--sub);
+}
+.gallery-status:enabled:hover,
+.gallery-status:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+.gallery-header.compact {
+  margin-bottom: 0;
 }
 .delete-panel {
   display: flex;

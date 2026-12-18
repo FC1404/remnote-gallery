@@ -83,6 +83,10 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
         <span className="menu-mark"><Icon name="chevron" size={15} /></span>
       </button>
       <hr />
+      <button type="button" onClick={() => select('tilesHidden')}>
+        <Icon name={view.tilesHidden ? 'eye' : 'eyeOff'} />
+        {view.tilesHidden ? 'Galerie einblenden' : 'Galerie ausblenden'}
+      </button>
       <button type="button" onClick={() => select('locked')}>
         <Icon name={view.locked ? 'unlock' : 'lock'} />
         {view.locked ? 'Galerie entsperren' : 'Galerie sperren'}

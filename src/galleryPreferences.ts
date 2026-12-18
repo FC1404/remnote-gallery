@@ -17,6 +17,7 @@ export type GalleryView = {
   tileSize: TileSize;
   showRow: boolean;
   showTitles: boolean;
+  tilesHidden: boolean;
   locked: boolean;
   hoverPreview: boolean;
   hoverSize: PreviewSize;
@@ -24,7 +25,7 @@ export type GalleryView = {
   hoverOverrides?: Record<string, PreviewSize>;
 };
 export const defaultView: GalleryView = {
-  tileSize: 'medium', showRow: false, showTitles: true, locked: false, hoverPreview: true, hoverSize: defaultSize,
+  tileSize: 'medium', showRow: false, showTitles: true, tilesHidden: false, locked: false, hoverPreview: true, hoverSize: defaultSize,
 };
 
 const widthId = 'gallery-preview-width';
