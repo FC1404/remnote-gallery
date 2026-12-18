@@ -5,6 +5,12 @@ Mit **/Galerie** zeigst du die Unterdokumente einer RemNote-Zeile als Bildergale
 **FC1404 · Deutsche Oberfläche · Desktop und Web**
 [English guide](#english-guide) · [Quellcode](https://github.com/FC1404/remnote-gallery)
 
+## Neu in Version 1.0.3
+
+Beim Öffnen und Schließen der RemNote-Seitenleiste behalten die Kacheln ihre eingestellten Maße. Das gilt für **Klein**, **Mittel**, **Groß** und deine eigenen Pixelwerte. Die Standardgröße **Mittel** bleibt mit Titelzeile bei **208 × 154 Pixeln**.
+
+Je nach Platz passen mehr oder weniger Kacheln in eine Reihe. Ist die Galerie schmaler als eine einzelne Kachel, kannst du seitlich scrollen. Bestehende Einstellungen bleiben erhalten.
+
 ## Neu in Version 1.0.2
 
 - **Galerie ausblenden** findest du im Menü unter der Trennlinie direkt über **Galerie sperren**. Alle Kacheln verschwinden, auch **Neues Dokument**. Die Überschrift, das Reglersymbol und das **+** bleiben sichtbar.
@@ -26,7 +32,7 @@ Die Galerie speichert Sichtbarkeit und Sperre unabhängig voneinander. Neue Gale
 | Zeile und Titel | Über das Reglersymbol lassen sich die ursprüngliche Zeile und die Kacheltitel einzeln einblenden. |
 | Kachelgröße für neue Galerien | Wähle in den Plugin-Einstellungen **Klein**, **Mittel** oder **Groß** als Startgröße. Voreingestellt ist **Mittel**. Bestehende Galerien behalten ihre Auswahl. |
 | Kachelgröße | Wähle pro Galerie **Klein**, **Mittel** oder **Groß**. Mit den sechs Feldern in den Plugin-Einstellungen änderst du Breite und Höhe für alle Galerien der jeweiligen Größe. Die Höhe enthält die Titelzeile. Ohne Titel wird die Kachel 36 Pixel niedriger. |
-| Maße in Pixeln | **Klein** 160 × 128, **Mittel** 208 × 154, **Groß** 320 × 218. Bei der Vorgabe für Mittel bleibt das bisherige flexible Raster mit mindestens 208 Pixeln Spaltenbreite und 16∶9-Bild erhalten. Eigene Maße sind fest, soweit der Platz ausreicht. Gib ganze Zahlen ab 96 für die Breite und ab 80 für die Höhe ein. Ungültige Werte werden einzeln durch die jeweilige Vorgabe ersetzt. |
+| Maße in Pixeln | **Klein** 160 × 128, **Mittel** 208 × 154, **Groß** 320 × 218. Die Maße gelten mit Titelzeile. Gib ganze Zahlen ab 96 für die Breite und ab 80 für die Höhe ein. Ungültige Werte werden einzeln durch die jeweilige Vorgabe ersetzt. |
 | Bilddarstellung | Wähle **Einpassen** für das ganze Bild, **Ausfüllen** für einen randlosen Ausschnitt oder **Dehnen** für eine Anpassung an die Kachel. Die Galerieauswahl ersetzt bisherige einzelne Darstellungsmodi. |
 | Hover-Vorschau | Halte die Maus 500 ms über eine Kachel. Mit **Esc** oder durch Verlassen der Kachel schließt sich die Vorschau. Über das Reglersymbol lässt sie sich abschalten. |
 | Standard für die Hover-Vorschau | In den Plugin-Einstellungen der Bildergalerie legst du die maximale Breite und Höhe der Hover-Vorschau in Pixeln fest. Vorgabe sind 600 × 400 Pixel. Änderungen gelten nur für neu erstellte Galerien. |
@@ -48,7 +54,9 @@ Die Galerie speichert Sichtbarkeit und Sperre unabhängig voneinander. Neue Gale
 
 **Bildergalerie** displays direct child documents as image cards. The interface is in German. The plugin targets RemNote on desktop and web. Mobile support is disabled.
 
-**New in 1.0.2** — Select **Galerie ausblenden** to hide all cards, including the empty card. The heading, settings and **+** stay visible. Click the crossed-out eye or choose **Galerie einblenden** to restore the cards. Click the lock next to the heading to unlock the gallery. Each gallery remembers visibility and locking independently. Existing settings are preserved and no additional permissions are required.
+**New in 1.0.3** — Cards keep their dimensions when you open or close the RemNote sidebar. This includes all three presets and custom sizes. The default medium card stays at **208 × 154 px** with its title visible. The number of cards per row adjusts to the available space.
+
+**Visibility and locking** — Select **Galerie ausblenden** to hide all cards, including the empty card. The heading, settings and **+** stay visible. Click the crossed-out eye or choose **Galerie einblenden** to restore the cards. Click the lock next to the heading to unlock the gallery. Each gallery remembers visibility and locking independently.
 
 1. Choose **/Galerie → Galerie einfügen** on a dedicated empty line. Click the heading to rename the gallery.
 2. Select **+** or **Neues Dokument**, enter a title, then choose, drop or paste an image. Click a card to open its document. The first image in a direct child line serves as the cover.
@@ -56,7 +64,7 @@ Die Galerie speichert Sichtbarkeit und Sperre unabhängig voneinander. Neue Gale
 4. Hover for half a second to see the full image. Press **Esc** to dismiss it. The plugin settings let you set the maximum preview width and height in pixels for new galleries. They default to 600 × 400. In each gallery, use **Vorschaugröße** to change the size or **Standard** to restore the dimensions from when you created it. Card overrides persist until you select **Galeriegröße übernehmen**.
 5. The gallery lock protects the heading and hides the empty tile. The header **+** remains available. The lock does not restrict access.
 6. In plugin settings, **Kachelgröße für neue Galerien** sets the initial card size for new galleries. Existing galleries keep their selection.
-7. Under **Kachelgröße**, choose **Klein** (160 × 128 px), **Mittel** (default, 208 × 154 px) or **Groß** (320 × 218 px). The original medium preset retains its responsive columns and 16∶9 covers. Set custom widths and heights in the plugin settings. Changes apply to all galleries using the preset. Enter whole pixels, at least 96 wide and 80 tall. Hiding titles removes 36 px from the height.
+7. Under **Kachelgröße**, choose **Klein** (160 × 128 px), **Mittel** (default, 208 × 154 px) or **Groß** (320 × 218 px). If a single card is wider than the gallery, scroll sideways. Set custom widths and heights in the plugin settings. Changes apply to all galleries using the preset. Enter whole pixels, at least 96 wide and 80 tall. Hiding titles removes 36 px from the height.
 
 **Deletion is recursive.** After confirmation, **Dokument löschen** removes the document and its descendants. **Galerie löschen** removes the entire gallery line and everything below it, including notes without cards. **Abbrechen** cancels.
 

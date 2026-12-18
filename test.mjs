@@ -224,7 +224,7 @@ try {
   }));
   assert.equal(layout.filter(t=>t.y===layout[0].y).length,5);
   assert.equal(new Set(layout.map(t=>t.y)).size,2);
-  assert.ok(layout.every(t=>Math.abs(t.width-214.4)<1 && Math.abs(t.height-121.5)<1));
+  assert.ok(layout.every(t=>t.width===208 && t.height===118));
   assert.equal(layout[0].x,layout[5].x);
   console.log('Kompaktansicht bei 125 %: 5 Spalten, 2 Reihen, 9 Kacheln OK');
   const beforeMenu = await positions(compact);
@@ -276,6 +276,42 @@ try {
     assert.deepEqual(await positions(compact),beforeMenu);
   }
   console.log('Kachelmenü mit 5 Einträgen und Stresstest mit 40: keine Verschiebung');
+  // Change only the document width, as RemNote does when toggling its sidebar.
+  await compact.setViewportSize({width:1550,height:780});
+  await compact.addStyleTag({content:'main {max-width:none !important}'});
+  await toggle(compact,'Galerie entsperren');
+  for (const [label,w,h] of [['Klein',160,128],['Mittel',208,154],['Groß',320,218]]) {
+    await settings(compact).click();
+    await button(compact,'Kachelgröße').click();
+    await button(compact,label).click();
+    for (const titles of [false,true]) {
+      if (titles) await toggle(compact,'Dokumententitel einblenden');
+      for (const available of [1372,1072,1372,w*2+12,w*2+11,w-20,1372]) {
+        await compact.locator('.gallery').evaluate((el,n)=>el.style.width=(n+6)+'px',available);
+        const grid=compact.locator('.grid');
+        if (available<w) await compact.locator('[data-scroll-tiles]').waitFor();
+        const sizes=await grid.evaluate(el=>{
+          const tiles=Array.from(el.querySelectorAll('.tile'));
+          const boxes=selector=>Array.from(el.querySelectorAll(selector),node=>{
+            const r=node.getBoundingClientRect();
+            return [r.width,r.height];
+          });
+          return {tiles:boxes('.tile'),photos:boxes('.photo'),
+            columns:tiles.filter(t=>t.offsetTop===tiles[0].offsetTop).length,
+            overflow:getComputedStyle(el).overflowX,scrollWidth:el.scrollWidth};
+        });
+        assert.deepEqual(sizes.tiles,Array(10).fill([w,h-(titles?0:36)]));
+        assert.deepEqual(sizes.photos,Array(9).fill([w-2,h-38]));
+        assert.equal(sizes.columns,Math.max(1,Math.floor((available+12)/(w+12))));
+        if(available<w) {
+          assert.equal(sizes.overflow,'auto');
+          assert.equal(sizes.scrollWidth,w);
+        }
+      }
+    }
+    await toggle(compact,'Dokumententitel ausblenden');
+    console.log(label,w,h,'Seitenleiste, Spaltenumbruch, sehr schmale Ansicht, mit und ohne Titel OK');
+  }
   await compact.close();
   const askDelete = async (root) => {
     await settings(root).click();
@@ -1008,6 +1044,13 @@ try {
       isIntendedForRemNoteAPIPlugin:true, eventId:'setting.changed', listenerKey, args:{},
     }, '*');
   }, [key,value]);
+  const checkSidebar = async (w,h) => {
+    const original = page.viewportSize();
+    for (const width of [1378,1078,original.width]) {
+      await page.setViewportSize({width,height:original.height});
+      await checkTiles(w,h);
+    }
+  };
   const originalTiles = await positions(root);
   await pickTileSize('Mittel','Klein','small');
   await checkTiles(160,128);
@@ -1023,7 +1066,7 @@ try {
   await setTileField('small-width',172);
   await checkTiles(172,128);
   await setTileField('small-height',145);
-  await checkTiles(172,145);
+  await checkSidebar(172,145);
   await toggle(root,'Dokumententitel ausblenden');
   await checkTiles(172,109);
   await toggle(root,'Dokumententitel einblenden');
@@ -1042,17 +1085,17 @@ try {
   await setTileField('large-height',226);
   await checkTiles(320,226);
   await setTileField('large-width',342);
-  await checkTiles(342,226);
+  await checkSidebar(342,226);
   await pickTileSize('Groß','Mittel','medium',true);
   assert.deepEqual(await positions(root),originalTiles);
   await setTileField('medium-width',240);
   await checkTiles(240,154);
   await setTileField('medium-height',176);
-  await checkTiles(240,176);
+  await checkSidebar(240,176);
   await setTileField('medium-height',0);
   await checkTiles(240,154);
   await setTileField('medium-width',208);
-  await root.locator('.gallery:not(.fixed-tiles)').waitFor();
+  await checkTiles(208,154);
   assert.deepEqual(await positions(root),originalTiles);
   assert.deepEqual(await savedSize('first'),{width:820,height:540});
   await page.evaluate(()=>{window.withOverlay=false;pluginSettings['gallery-tile-medium-height']=154;});
@@ -1344,7 +1387,7 @@ try {
     await page.keyboard.press('Escape');
     await root.locator('.options .menu').waitFor({state:'detached'});
   }
-  assert.ok(widths.get(1100) < widths.get(1126) && widths.get(1126) < widths.get(1196));
+  assert.equal(new Set(widths.values()).size,1);
   await bottomTrigger.click();
   await button(floatRoot,'Umbenennen').waitFor();
   for (const width of [1100,1196,1126]) {
@@ -1534,6 +1577,13 @@ try {
   await page.locator('[data-embed] .rn-bildergalerie-rounded').waitFor({state:'detached'});
   await verifyNative();
   await page.setViewportSize({ width: 406, height: 480 });
+  // The cover keeps its size even as the add tile wraps. Wait for the
+  // host to apply the extra row before measuring the menu's effect.
+  await page.waitForFunction(() => {
+    const frame = document.querySelector('#galerie');
+    const gallery = frame.contentDocument.querySelector('.gallery');
+    return frame.clientWidth <= 406 && Math.abs(frame.clientHeight - gallery.offsetHeight) <= 1;
+  });
   await verifyNative();
   const widgetFrame = page.locator('#galerie');
   const stableHeight = (await widgetFrame.boundingBox()).height;

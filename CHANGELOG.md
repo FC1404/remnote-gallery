@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3
+
+- Fixed the default medium card size at 208 × 154 px with titles visible. Toggling the sidebar now preserves the dimensions of all three presets and custom sizes.
+- Cards wrap onto new rows as needed. Horizontal scrolling is available when a single card exceeds the gallery width.
+- Added tests for sidebar changes, row wrapping and image sizes with titles shown and hidden.
+
+Existing gallery settings, the plugin ID and requested permissions are unchanged.
+
 ## 1.0.2
 
 - Hide all cards from the gallery settings. The heading, settings and **+** remain available.
