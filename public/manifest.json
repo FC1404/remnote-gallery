@@ -7,11 +7,11 @@
   "version": {
     "major": 1,
     "minor": 0,
-    "patch": 1
+    "patch": 2
   },
   "theme": [],
   "enableOnMobile": false,
-  "description": "Mit /Galerie zeigst du Unterdokumente als Kacheln mit Titelbildern. Wähle aus drei Kachelgrößen und passe die Hover-Vorschau an.",
+  "description": "Mit /Galerie zeigst du Unterdokumente als Kacheln mit Titelbildern. Blende alle Kacheln aus und per Klick auf das Auge wieder ein.",
   "requestNative": false,
   "requiredScopes": [
     {
