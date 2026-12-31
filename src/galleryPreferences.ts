@@ -1,5 +1,6 @@
 import type { ReactRNPlugin } from '@remnote/plugin-sdk';
 import type { PreviewSize } from './HoverPreview';
+import { isImageMode, ImageMode } from './imageMode';
 
 export const viewKey = (id: string) => 'gallery-display-v1-' + id;
 export const titleKey = (id: string) => 'gallery-title-v1-' + id;
@@ -22,18 +23,39 @@ export type GalleryView = {
   tilesHidden: boolean;
   locked: boolean;
   hoverPreview: boolean;
+  dividerAbove: boolean;
+  dividerBelow: boolean;
   hoverSize: PreviewSize;
   initialHoverSize?: PreviewSize;
+  initialImageMode?: ImageMode;
   hoverOverrides?: Record<string, PreviewSize>;
 };
 export const defaultView: GalleryView = {
-  tileSize: 'medium', showRow: false, showTitles: true, tilesHidden: false, locked: false, hoverPreview: true, hoverSize: defaultSize,
+  tileSize: 'medium', showRow: false, showTitles: true, tilesHidden: false, locked: false, hoverPreview: true,
+  dividerAbove: false, dividerBelow: false, hoverSize: defaultSize,
 };
 
 const widthId = 'gallery-preview-width';
 const heightId = 'gallery-preview-height';
 const defaultTileId = 'gallery-default-tile-size';
 const defaultTitleId = 'gallery-default-title';
+const defaultImageModeId = 'gallery-default-image-mode';
+const defaultViewSettings = [
+  { key: 'showRow', id: 'gallery-default-show-row', title: 'Dokumentenzeile für neue Galerien einblenden',
+    description: 'Zeigt die ursprüngliche RemNote-Zeile an.' },
+  { key: 'showTitles', id: 'gallery-default-show-titles', title: 'Dokumententitel für neue Galerien einblenden',
+    description: 'Zeigt den Dokumententitel unter dem Bild an.' },
+  { key: 'hoverPreview', id: 'gallery-default-hover-preview', title: 'Hover-Vorschau für neue Galerien aktivieren',
+    description: 'Zeigt beim Überfahren einer Kachel die vergrößerte Bildvorschau.' },
+  { key: 'tilesHidden', id: 'gallery-default-tiles-hidden', title: 'Neue Galerien ausgeblendet erstellen',
+    description: 'Die Kacheln bleiben zunächst ausgeblendet.' },
+  { key: 'locked', id: 'gallery-default-locked', title: 'Neue Galerien gesperrt erstellen',
+    description: 'Sperrt zunächst Titel und Kachelsortierung.' },
+  { key: 'dividerAbove', id: 'gallery-default-divider-above', title: 'Trennlinie oberhalb neuer Galerien',
+    description: 'Fügt beim Erstellen eine RemNote-Trennlinie oberhalb der Galerie ein.' },
+  { key: 'dividerBelow', id: 'gallery-default-divider-below', title: 'Trennlinie unterhalb neuer Galerien',
+    description: 'Fügt beim Erstellen eine RemNote-Trennlinie unterhalb der Galerie ein.' },
+] as const;
 
 // RemNote uses each setting's title as its row's data-cy attribute. Scope the
 // layout to these exact titles so other plugins and built-in controls stay intact.
@@ -53,12 +75,14 @@ function gallerySettingsCSS(titles: string[]) {
       min-width: 0 !important;
       overflow-wrap: anywhere;
     }
-    ${row} > .settings-page__text + span {
+    ${row} > .settings-page__text + * {
       min-width: 0 !important;
       justify-self: end !important;
-      justify-content: flex-end !important;
       max-width: 100% !important;
       margin-inline: 0 !important;
+    }
+    ${row} > .settings-page__text + span {
+      justify-content: flex-end !important;
     }
     ${row} input[type="text"],
     ${row} > .rn-number-input,
@@ -85,6 +109,23 @@ export async function registerGallerySettings(plugin: ReactRNPlugin) {
     description: 'Bestehende Galerien behalten ihre Auswahl.',
     defaultValue: defaultView.tileSize,
     options: tileSizes.map(size => ({ key: size, label: tilePresets[size].label, value: size })),
+  });
+  for (const { key, ...setting } of defaultViewSettings) {
+    titles.push(setting.title);
+    await plugin.settings.registerBooleanSetting({ ...setting, defaultValue: defaultView[key] });
+  }
+  const imageTitle = 'Bilddarstellung für neue Galerien';
+  titles.push(imageTitle);
+  await plugin.settings.registerDropdownSetting({
+    id: defaultImageModeId,
+    title: imageTitle,
+    description: 'Startwert für die Bilddarstellung neuer Galerien.',
+    defaultValue: 'cover',
+    options: [
+      { key: 'contain', label: 'Einpassen', value: 'contain' },
+      { key: 'cover', label: 'Ausfüllen', value: 'cover' },
+      { key: 'fill', label: 'Dehnen', value: 'fill' },
+    ],
   });
   const numberSetting = (setting: { id: string; title: string; description: string; defaultValue: number }) => {
     titles.push(setting.title);
@@ -147,15 +188,24 @@ export async function initializeGalleryTitle(plugin: ReactRNPlugin, remId: strin
 
 export async function initializeGalleryView(plugin: ReactRNPlugin, remId: string) {
   const key = viewKey(remId);
-  if (await plugin.storage.getSynced<GalleryView>(key)) return;
-  const [width, height, selectedSize] = await Promise.all([
+  const saved = await plugin.storage.getSynced<GalleryView>(key);
+  if (saved) return { ...defaultView, ...saved };
+  const [width, height, selectedSize, selectedImageMode, ...selectedViewSettings] = await Promise.all([
     readPixels(plugin, widthId, defaultSize.width), readPixels(plugin, heightId, defaultSize.height),
     plugin.settings.getSetting<unknown>(defaultTileId).catch(() => undefined),
+    plugin.settings.getSetting<unknown>(defaultImageModeId).catch(() => undefined),
+    ...defaultViewSettings.map(setting => plugin.settings.getSetting<unknown>(setting.id).catch(() => undefined)),
   ]);
-  // Capture the initial size before mounting the widget. Later plugin changes
-  // must not change this gallery, including its reset button.
+  // Capture the defaults once before mounting the widget. Later plugin setting
+  // changes must not change the gallery, including its preview reset size.
   const hoverSize = { width, height };
   const tileSize = isTileSize(selectedSize) ? selectedSize : defaultView.tileSize;
   const view: GalleryView = { ...defaultView, tileSize, hoverSize, initialHoverSize: hoverSize };
+  for (const [index, setting] of defaultViewSettings.entries()) {
+    const value = selectedViewSettings[index];
+    if (typeof value === 'boolean') view[setting.key] = value;
+  }
+  view.initialImageMode = isImageMode(selectedImageMode) ? selectedImageMode : 'cover';
   await plugin.storage.setSynced(key, view);
+  return view;
 }

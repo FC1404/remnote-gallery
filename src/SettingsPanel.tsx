@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { MenuSelect, PreviewSizeForm } from './PreviewSizeForm';
 import { Icon } from './icons';
 import { CardActions, imageChoices } from './cardActions';
@@ -16,10 +16,19 @@ export type SettingsInfo = {
 export function SettingsPanel({ info, select }: { info: SettingsInfo; select: MenuSelect }) {
   const { view, commonMode } = info;
   const [section, setSection] = useState<'main' | 'tiles' | 'images' | 'preview'>('main');
-  const [menuHeight, setMenuHeight] = useState(0);
-  if (menuHeight) return (
+  const [deleteOption, setDeleteOption] = useState<{ top: number; bottom: number } | null>(null);
+  const [clearance, setClearance] = useState(0);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!deleteOption || !confirmButton.current) return;
+    const button = confirmButton.current.getBoundingClientRect();
+    // Only add spacing if the compact confirmation would overlap the previously
+    // clicked delete option, preventing a rapid second click from deleting it.
+    if (button.top < deleteOption.bottom && button.bottom > deleteOption.top)
+      setClearance(Math.ceil(deleteOption.bottom - button.top) + 4);
+  }, [deleteOption]);
+  if (deleteOption) return (
     <div className="delete-panel" role="alertdialog"
-      style={{ minHeight: menuHeight + 58 }}
       aria-labelledby="delete-title" aria-describedby="delete-description">
       <h3 id="delete-title">Galerie löschen?</h3>
       <div id="delete-description">
@@ -33,9 +42,9 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
           {' '}wird mit allen untergeordneten Dokumenten, Notizen und Bildern gelöscht.
         </p>
       </div>
-      <div className="actions">
+      <div className="actions" style={clearance ? { marginTop: clearance } : undefined}>
         <button type="button" autoFocus onClick={() => select('cancel')}>Abbrechen</button>
-        <button type="button" className="confirm-delete" onClick={() => select('delete-gallery')}>Löschen</button>
+        <button type="button" ref={confirmButton} className="confirm-delete" onClick={() => select('delete-gallery')}>Löschen</button>
       </div>
     </div>
   );
@@ -92,8 +101,8 @@ export function SettingsPanel({ info, select }: { info: SettingsInfo; select: Me
         {view.locked ? 'Galerie entsperren' : 'Galerie sperren'}
       </button>
       <button type="button" className="delete-gallery" onClick={event => {
-        // Keep confirmation below the original click, even when labels wrap.
-        setMenuHeight(event.currentTarget.parentElement!.offsetHeight);
+        const { top, bottom } = event.currentTarget.getBoundingClientRect();
+        setDeleteOption({ top, bottom });
       }}>
         <Icon name="trash" />Galerie löschen
       </button>

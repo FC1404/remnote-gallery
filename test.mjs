@@ -358,7 +358,10 @@ try {
     await button(root,'Galerie löschen').click();
     await root.getByRole('alertdialog').waitFor();
     const confirmation = await button(root,'Löschen').boundingBox();
-    assert.ok(confirmation.y > option.y + option.height, 'Bestätigung überlappt den Menüeintrag');
+    assert.ok(confirmation.y + confirmation.height <= option.y || confirmation.y >= option.y + option.height,
+      'Bestätigung überlappt den vorherigen Löschmenüeintrag');
+    const description = await root.locator('#delete-description p').last().boundingBox();
+    assert.ok(confirmation.y - description.y - description.height <= 52, 'Löschdialog enthält unnötigen Abstand');
     assert.ok(await button(root,'Abbrechen').evaluate(el => el === document.activeElement));
   };
   await toggle(page, 'Galerie sperren');
@@ -756,6 +759,7 @@ try {
           response = docs[focusId];
           break;
         case 'registerStringSetting':
+        case 'registerBooleanSetting':
         case 'registerDropdownSetting':
         case 'registerNumberSetting':
           if (evt.source === document.querySelector('#index').contentWindow)
@@ -802,6 +806,12 @@ try {
         case 'getChildrenRem':
           response = Object.values(docs).filter((x) => x.parent === id).sort((a, b) => (a.order || 0) - (b.order || 0));
           break;
+        case 'siblingRem':
+          response = Object.values(docs).filter(x => x.parent === doc.parent && x._id !== id).sort((a,b) => (a.order||0)-(b.order||0));
+          break;
+        case 'positionAmongstSiblings':
+          response = Object.values(docs).filter(x => x.parent === doc.parent).sort((a,b) => (a.order||0)-(b.order||0)).findIndex(x => x._id === id);
+          break;
         case 'createRem': {
           const created = counter++ === 0 ? 'newdoc' : 'rem' + counter;
           response = docs[created] = { _id: created, text: [] };
@@ -838,7 +848,12 @@ try {
             const line = document.querySelector('#gallery-container [data-rem-container-id="'+id+'"]');
             window.heightAtInsertion = line.getBoundingClientRect().height;
           }
-          doc.order = a.positionAmongstSiblings === 0 ? -counter : counter;
+          if (doc.code === 'dv' && Number.isInteger(a.positionAmongstSiblings)) {
+            const siblings = Object.values(docs).filter(child => child.parent === doc.parent && child._id !== id)
+              .sort((a,b) => (a.order||0)-(b.order||0));
+            siblings.splice(a.positionAmongstSiblings, 0, doc);
+            siblings.forEach((child,index) => child.order = index);
+          } else doc.order = a.positionAmongstSiblings === 0 ? -counter : counter;
           break;
         case 'hasPowerup':
           response = doc.code === a.powerupCode;
@@ -917,6 +932,9 @@ try {
   assert.deepEqual(await page.evaluate(() => pluginSettings),{
     'gallery-default-title':'Galerie',
     'gallery-default-tile-size':'medium',
+    'gallery-default-show-row':false, 'gallery-default-show-titles':true, 'gallery-default-hover-preview':true,
+    'gallery-default-tiles-hidden':false, 'gallery-default-locked':false, 'gallery-default-image-mode':'cover',
+    'gallery-default-divider-above':false, 'gallery-default-divider-below':false,
     'gallery-tile-small-width':160, 'gallery-tile-small-height':128,
     'gallery-tile-medium-width':208, 'gallery-tile-medium-height':154,
     'gallery-tile-large-width':320, 'gallery-tile-large-height':218,
@@ -930,12 +948,14 @@ try {
   assert.deepEqual(dropdown.options.map(o => [o.label,o.value]), [
     ['Klein','small'], ['Mittel','medium'], ['Groß','large'],
   ]);
+  const imageDropdown = await page.evaluate(() => calls.find(([m,a])=>m.endsWith('.registerDropdownSetting') && a.id==='gallery-default-image-mode')[1]);
+  assert.deepEqual(imageDropdown.options.map(o => [o.label,o.value]), [['Einpassen','contain'],['Ausfüllen','cover'],['Dehnen','fill']]);
   // Match RemNote's wrapping flex rows and unequal label lengths. The right edge
   // of each control should coincide, without styling unrelated setting rows.
   const alignment = await page.evaluate(() => {
     const pane = document.createElement('div');
     pane.style.cssText = 'position:absolute;top:0;left:0;font:14px sans-serif';
-    const settings = calls.filter(([m])=>/\.register(Number|Dropdown|String)Setting$/.test(m)).map(([,s])=>s);
+    const settings = calls.filter(([m])=>/\.register(Number|Dropdown|String|Boolean)Setting$/.test(m)).map(([,s])=>s);
     for (const setting of [...settings, {title:'Andere Einstellung',description:'Fremdes Plugin'}]) {
       const row = document.createElement('div');
       row.className = 'rn-settings__setting settings-page__option';
@@ -945,6 +965,7 @@ try {
         '<div class="settings-page__text" style="flex:1 1 auto"><strong></strong><div></div></div>' +
         (setting.options ? '<span style="display:flex"><button>Mittel</button></span>' :
           typeof setting.defaultValue === 'string' ? '<span style="display:flex"><input type="text" style="min-width:180px"></span>' :
+          typeof setting.defaultValue === 'boolean' ? '<button role="switch" style="width:38px">An</button>' :
           '<span class="rn-number-input" style="display:flex;flex-direction:column-reverse"><div style="min-width:120px;display:flex"><input type="number" style="min-width:0;width:100%"></div></span>') +
         '</div>';
       row.querySelector('strong').textContent = setting.title;
@@ -955,19 +976,145 @@ try {
     const outside = getComputedStyle(pane.lastElementChild.lastElementChild).display;
     const sizes = [280,420,780].map(width => {
       pane.style.width = width+'px';
-      const controls = [...pane.querySelectorAll('.settings-page__text + span > *')].slice(0,settings.length);
+      const controls = [...pane.querySelectorAll('.settings-page__text + *')].slice(0,settings.length)
+        .map(el => el.matches('button') ? el : el.firstElementChild);
       return controls.map(control=>Math.round(control.getBoundingClientRect().right - pane.getBoundingClientRect().right));
     });
     pane.remove();
     return {outside,sizes};
   });
   assert.equal(alignment.outside,'flex');
-  for (const positions of alignment.sizes) assert.deepEqual(positions,Array(10).fill(0));
-  console.log('Alle zehn Plugin-Felder bei 280, 420 und 780 px rechtsbündig, andere Einstellungen unverändert');
+  for (const positions of alignment.sizes) assert.deepEqual(positions,Array(18).fill(0));
+  console.log('Alle achtzehn Plugin-Felder bei 280, 420 und 780 px rechtsbündig, andere Einstellungen unverändert');
   await page.evaluate(() => window.action());
   await page.waitForFunction(() => docs.a.code === 'bildergalerie');
   assert.equal(await page.evaluate(() => docs.a.text[0]), 'Galerie');
   assert.equal(await page.evaluate(() => synced['gallery-title-v1-a']), 'Galerie');
+  const savedViewDefaults = id => page.evaluate(id => {
+    const {showRow,showTitles,hoverPreview,tilesHidden,locked,initialImageMode} = synced['gallery-display-v1-'+id];
+    return {showRow,showTitles,hoverPreview,tilesHidden,locked,initialImageMode};
+  },id);
+  const originalDefaults = {showRow:false,showTitles:true,hoverPreview:true,tilesHidden:false,locked:false,initialImageMode:'cover'};
+  const selectedDefaults = {showRow:true,showTitles:false,hoverPreview:false,tilesHidden:true,locked:true,initialImageMode:'contain'};
+  assert.deepEqual(await savedViewDefaults('a'), originalDefaults);
+  await page.evaluate(src => {
+    Object.assign(pluginSettings, {
+      'gallery-default-show-row':true, 'gallery-default-show-titles':false, 'gallery-default-hover-preview':false,
+      'gallery-default-tiles-hidden':true, 'gallery-default-locked':true, 'gallery-default-image-mode':'contain',
+    });
+    docs.viewDefaults = {_id:'viewDefaults',text:[],parent:null,children:[]};
+    docs.viewDefaultCard = {_id:'viewDefaultCard',parent:'viewDefaults',text:['Ansichtstest'],isDocument:true,children:[]};
+    docs.viewDefaultImage = {_id:'viewDefaultImage',parent:'viewDefaultCard',text:[{i:'i',url:src}],children:[]};
+    window.focusId = 'viewDefaults';
+    action();
+  },'data:image/png;base64,' + file.buffer.toString('base64'));
+  await page.waitForFunction(() => docs.viewDefaults.code === 'bildergalerie');
+  assert.deepEqual(await savedViewDefaults('viewDefaults'), selectedDefaults);
+  assert.deepEqual(await savedViewDefaults('a'), originalDefaults);
+  await page.evaluate(() => { window.galleryId='viewDefaults'; mount('galerie'); });
+  const defaultsRoot = page.frameLocator('#galerie');
+  const defaultsHeader = defaultsRoot.locator('.gallery-heading');
+  await button(defaultsHeader,'Galerie einblenden').waitFor();
+  assert.equal(await defaultsRoot.locator('.grid').count(),0);
+  assert.equal(await defaultsHeader.locator('.gallery-status[data-active]').count(),2);
+  await page.evaluate(() => {
+    Object.assign(pluginSettings, {
+      'gallery-default-show-row':false, 'gallery-default-show-titles':true, 'gallery-default-hover-preview':true,
+      'gallery-default-tiles-hidden':false, 'gallery-default-locked':false, 'gallery-default-image-mode':'fill',
+    });
+    mount('galerie');
+  });
+  await button(defaultsHeader,'Galerie einblenden').waitFor();
+  assert.deepEqual(await savedViewDefaults('viewDefaults'), selectedDefaults);
+  await button(defaultsHeader,'Galerie einblenden').click();
+  await button(defaultsRoot,'Ansichtstest').locator('img[style*="contain"]').waitFor();
+  assert.equal(await defaultsRoot.locator('.caption').count(),0);
+  assert.equal(await defaultsRoot.locator('.tile.add').count(),0);
+  await settings(defaultsRoot).click();
+  await button(defaultsRoot.locator('.settings-menu'),'Dokumentenzeile ausblenden').waitFor();
+  await button(defaultsRoot.locator('.settings-menu'),'Bildvorschau bei Hover aktivieren').waitFor();
+  await defaultsRoot.locator('.settings-menu button').first().press('Escape');
+  await button(defaultsRoot,'Optionen für Ansichtstest').click();
+  await displayOptions(defaultsRoot,'Bild einpassen');
+  await button(defaultsRoot,'Bild dehnen').click();
+  await button(defaultsRoot,'Ansichtstest').locator('img[style*="fill"]').waitFor();
+  assert.equal(await page.evaluate(() => storage['gallery-image-modes-v1-viewDefaults'].overrides.viewDefaultCard),'fill');
+  await page.evaluate(() => {
+    docs.nextDefaults = {_id:'nextDefaults',text:[],parent:null,children:[]};
+    window.focusId = 'nextDefaults';
+    action();
+  });
+  await page.waitForFunction(() => docs.nextDefaults.code === 'bildergalerie');
+  assert.deepEqual(await savedViewDefaults('nextDefaults'), {...originalDefaults,initialImageMode:'fill'});
+  await page.evaluate(() => {
+    Object.assign(pluginSettings, {
+      'gallery-default-show-row':'invalid', 'gallery-default-show-titles':null, 'gallery-default-hover-preview':7,
+      'gallery-default-tiles-hidden':'false', 'gallery-default-locked':{}, 'gallery-default-image-mode':'invalid',
+    });
+    docs.invalidDefaults = {_id:'invalidDefaults',text:[],parent:null,children:[]};
+    window.focusId = 'invalidDefaults';
+    action();
+  });
+  await page.waitForFunction(() => docs.invalidDefaults.code === 'bildergalerie');
+  assert.deepEqual(await savedViewDefaults('invalidDefaults'), originalDefaults);
+  await page.evaluate(() => {
+    for (const id of ['viewDefaults','viewDefaultCard','viewDefaultImage','nextDefaults','invalidDefaults']) delete docs[id];
+    Object.assign(pluginSettings, {
+      'gallery-default-show-row':false, 'gallery-default-show-titles':true, 'gallery-default-hover-preview':true,
+      'gallery-default-tiles-hidden':false, 'gallery-default-locked':false, 'gallery-default-image-mode':'cover',
+    });
+    // The following regression tests exercise a gallery created before the new defaults existed.
+    delete synced['gallery-display-v1-a'].initialImageMode;
+    window.galleryId = window.focusId = 'a';
+    document.getElementById('gallery-container').remove();
+  });
+  console.log('Standardansicht: fünf Schalter, Bilddarstellung, spätere Änderungen, ungültige Einstellungen und bestehende Galerien OK');
+  // Native divider Rems belong to the same parent as their gallery, rather than
+  // appearing inside the widget or becoming gallery documents.
+  const createDividerGallery = async (name, above, below, existingAbove = false) => {
+    const parent = name + 'Parent';
+    await page.evaluate(({name,parent,above,below,existingAbove}) => {
+      pluginSettings['gallery-default-divider-above'] = above;
+      pluginSettings['gallery-default-divider-below'] = below;
+      docs[parent] = {_id:parent,text:['Testdokument'],parent:null};
+      docs[name+'Before'] = {_id:name+'Before',parent,text:existingAbove?[]:['Vorher'],code:existingAbove?'dv':undefined,order:0};
+      docs[name] = {_id:name,parent,text:[],children:[],order:1};
+      docs[name+'After'] = {_id:name+'After',parent,text:['Nachher'],order:2};
+      window.counter = 3000 + Object.values(docs).filter(d => d.code === 'dv').length * 10;
+      window.focusId = name;
+      action();
+    },{name,parent,above,below,existingAbove});
+    const count = 3 + Number(above && !existingAbove) + Number(below);
+    await page.waitForFunction(({name,parent,count}) => docs[name].code === 'bildergalerie' &&
+      Object.values(docs).filter(d => d.parent === parent).length === count, {name,parent,count});
+    const rows = await page.evaluate(parent => Object.values(docs).filter(d => d.parent === parent)
+      .sort((a,b) => a.order-b.order).map(d => ({id:d._id, code:d.code ?? '', text:d.text})),parent);
+    const expected = [existingAbove?'dv':'', ...(above && !existingAbove?['dv']:[]), 'bildergalerie', ...(below?['dv']:[]), ''];
+    assert.deepEqual(rows.map(row => row.code), expected);
+    assert.ok(rows.filter(row => row.code === 'dv').every(row => row.text.length === 0));
+    assert.equal(await page.evaluate(name => Object.values(docs).some(d => d.parent === name && d.code === 'dv'),name),false);
+    return rows;
+  };
+  await createDividerGallery('dividerBoth',true,true);
+  await createDividerGallery('dividerAboveOnly',true,false);
+  await createDividerGallery('dividerBelowOnly',false,true);
+  await createDividerGallery('dividerNeither',false,false);
+  const reused = await createDividerGallery('dividerExisting',true,true,true);
+  assert.equal(reused[0].id,'dividerExistingBefore');
+  const beforeRepeat = await page.evaluate(() => JSON.stringify(docs));
+  const repeatCallOffset = await page.evaluate(() => calls.length);
+  await page.evaluate(() => { window.focusId='dividerExisting'; action(); });
+  await page.waitForFunction(offset => calls.slice(offset).some(([method,args]) => method.endsWith('hasPowerup') && args.remId === 'dividerExisting'), repeatCallOffset);
+  assert.equal(await page.evaluate(() => JSON.stringify(docs)), beforeRepeat);
+  await page.evaluate(() => {
+    for (const doc of Object.values(docs)) {
+      if (doc._id.startsWith('divider') || (typeof doc.parent === 'string' && doc.parent.startsWith('divider'))) delete docs[doc._id];
+    }
+    pluginSettings['gallery-default-divider-above'] = pluginSettings['gallery-default-divider-below'] = false;
+    window.focusId=window.galleryId='a';
+    window.counter=0;
+  });
+  console.log('Native RemNote-Trennlinien: oberhalb, unterhalb, beide, keine, vorhandene Linie und erneutes Einfügen OK');
   await page.evaluate(() => {
     pluginSettings['gallery-default-title'] = '  Meine Bilder  ';
     docs.titleTest = { _id:'titleTest', text:[], parent:null, children:[] };
@@ -1288,7 +1435,14 @@ try {
     await settings(root).click();
     await button(settingsRoot,'Galerie löschen').click();
     await settingsRoot.getByRole('alertdialog').waitFor();
-    await page.waitForFunction(()=>document.querySelector('#galeriemenue')?.clientHeight > 230);
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('#galeriemenue');
+      const panel = frame?.contentDocument?.querySelector('.delete-panel');
+      return panel && Math.abs(frame.clientHeight - panel.offsetHeight) <= 1;
+    });
+    const text = await settingsRoot.locator('#delete-description p').last().boundingBox();
+    const actions = await settingsRoot.locator('.delete-panel .actions').boundingBox();
+    assert.ok(actions.y - text.y - text.height <= 20, 'Schwebender Löschdialog enthält unnötigen Abstand');
     await stable();
     await button(settingsRoot,'Abbrechen').click();
     await page.locator('#galeriemenue').waitFor({state:'detached'});

@@ -6,7 +6,7 @@ import { DocumentImage } from '../DocumentImage';
 import { Gallery, Card } from '../Gallery';
 import { defaultGalleryTitle, defaultView, GalleryView, isTileSize, readTileDimensions, titleKey, viewKey } from '../galleryPreferences';
 import { documentCode, readCover, writeCover } from '../documentCover';
-import { imageMode, ImageMode } from '../imageMode';
+import { imageMode, ImageMode, isImageMode } from '../imageMode';
 import { moveCard, orderCards } from '../cardOrder';
 
 const orderKey = (id: string) => 'gallery-card-order-v1-' + id;
@@ -30,7 +30,8 @@ function Widget() {
         const view = { ...defaultView, ...await api.storage.getSynced<GalleryView>(viewKey(parent._id)) };
         if (!isTileSize(view.tileSize)) view.tileSize = 'medium';
         const tileDimensions = await readTileDimensions(api, view.tileSize);
-        const modes = await api.storage.getLocal<Modes>(modesKey(parent._id));
+        const modes: Modes | undefined = await api.storage.getLocal<Modes>(modesKey(parent._id)) ??
+          (isImageMode(view.initialImageMode) ? { defaultMode: view.initialImageMode, overrides: {} } : undefined);
         const list = await parent.getChildrenRem();
         const rowText = parent.text || [];
         const rowName = rowText.every(part => typeof part === 'string')

@@ -2,6 +2,7 @@ import { AppEvents, declareIndexPlugin, ReactRNPlugin, WidgetLocation } from '@r
 import { sectionCode, documentCode } from '../documentCover';
 import { menuWidth, settingsWidth } from '../overflow';
 import { defaultGalleryTitle, initializeGalleryTitle, initializeGalleryView, registerGallerySettings } from '../galleryPreferences';
+import { insertGalleryDividers } from '../galleryDividers';
 
 const code = 'bildergalerie';
 
@@ -144,8 +145,9 @@ async function activate(plugin: ReactRNPlugin) {
         if (!rem.text?.some((part) => typeof part !== 'string' || part.trim().length > 0))
           await rem.setText([name]);
         if (!exists) {
-          await initializeGalleryView(plugin, rem._id);
+          const view = await initializeGalleryView(plugin, rem._id);
           await rem.addPowerup(code);
+          await insertGalleryDividers(plugin, rem._id, view);
         }
       } catch {
         await plugin.app.toast(

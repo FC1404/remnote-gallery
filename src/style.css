@@ -641,7 +641,6 @@ body.preview {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--edge);
 }
-.delete-panel .actions { margin-top: auto; }
 .actions .confirm-delete {
   background: #bd2f40;
   color: #fff;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.5
+
+- Set the initial visibility of the RemNote row, card titles, hover previews, all gallery cards and the gallery lock in plugin settings. Also choose fit, cover or stretch as the initial image mode. These preferences are saved when a new gallery is inserted, and existing galleries keep their settings.
+- Independently choose whether to insert native RemNote dividers above or below a newly created gallery. The plugin reuses existing adjacent dividers, and the dividers remain separate RemNote rows.
+- The gallery deletion confirmation now fits its content and retains a small clearance only when the confirmation would overlap the original delete menu item.
+
+The plugin ID and requested permissions are unchanged.
+
 ## 1.0.4
 
 - Reorder cards by dragging them onto another card. The left and right halves insert the card before or after the target, with a thin insertion marker. Each gallery saves its order in synced plugin storage. Cards added later appear after the saved order. Locking a gallery prevents reordering.
