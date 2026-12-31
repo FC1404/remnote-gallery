@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4
+
+- Reorder cards by dragging them onto another card. The left and right halves insert the card before or after the target, with a thin insertion marker. Each gallery saves its order in synced plugin storage. Cards added later appear after the saved order. Locking a gallery prevents reordering.
+- Set the default title for newly inserted galleries in plugin settings. Existing galleries keep their titles.
+- Hover over the gallery heading to edit the title or toggle card visibility and locking directly. Active status icons remain visible beside the title, and all three controls use the same hover highlight.
+- Card titles now display only the text. With titles visible, the lower image corners are square and the title completes the rounded card. Hiding titles rounds all four image corners. The gallery's image styling takes precedence over general RemNote image-rounding CSS.
+
+The plugin ID, existing settings, and requested permissions are unchanged.
+
 ## 1.0.3
 
 - Fixed the default medium card size at 208 × 154 px with titles visible. Toggling the sidebar now preserves the dimensions of all three presets and custom sizes.

@@ -83,6 +83,44 @@ try {
   };
   await page.goto(pathToFileURL('Vorschau.html').href);
   await checkHeader(page);
+  const titleTools = page.locator('.gallery-heading');
+  const visibleTitleTools = () => titleTools.locator('.gallery-status').evaluateAll(buttons => buttons.map(btn => getComputedStyle(btn).opacity !== '0'));
+  await page.mouse.move(2, 2);
+  assert.deepEqual(await visibleTitleTools(), [false, false]);
+  const editTitle = button(titleTools, 'Galerie umbenennen');
+  assert.equal(await editTitle.evaluate(btn => getComputedStyle(btn).opacity), '0');
+  await titleTools.locator('h2').hover();
+  assert.deepEqual(await visibleTitleTools(), [true, true]);
+  const hoverStyle = btn => btn.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+  await button(titleTools, 'Galerie ausblenden').hover();
+  const toolHoverStyle = await hoverStyle(button(titleTools, 'Galerie ausblenden'));
+  await editTitle.hover();
+  assert.deepEqual(await hoverStyle(editTitle), toolHoverStyle);
+  await editTitle.click();
+  await page.getByLabel('Galerietitel').waitFor();
+  await page.getByLabel('Galerietitel').press('Escape');
+  await titleTools.locator('h2').hover();
+  await button(titleTools, 'Galerie sperren').click();
+  await page.mouse.move(2, 2);
+  assert.deepEqual(await visibleTitleTools(), [true, false]);
+  const lockStatus = button(titleTools, 'Galerie entsperren');
+  const titleBounds = await titleTools.locator('h2').boundingBox();
+  assert.ok(Math.abs((await lockStatus.boundingBox()).x - titleBounds.x - titleBounds.width - 2) <= 1);
+  await titleTools.locator('h2').hover();
+  assert.ok(Math.abs((await lockStatus.boundingBox()).x - titleBounds.x - titleBounds.width - 2) <= 1);
+
+  await button(titleTools, 'Galerie ausblenden').click();
+  await page.mouse.move(2, 2);
+  assert.deepEqual(await visibleTitleTools(), [true, true]);
+  await button(titleTools, 'Galerie entsperren').click();
+  await page.mouse.move(2, 2);
+  assert.deepEqual(await visibleTitleTools(), [true, false]);
+  await button(titleTools, 'Galerie einblenden').click();
+  await page.mouse.move(2, 2);
+  assert.deepEqual(await visibleTitleTools(), [false, false]);
+  assert.equal(await page.locator('.tile.add').count(), 1);
+  assert.equal(await page.locator('article').count(), 2);
+  console.log('Direkte Titelschalter: Hover, Sperre, Sichtbarkeit, unabhängige Zustände und dauerhaft sichtbare aktive Symbole OK');
   await screenshot('Vorschau');
   if (shots) {
     await page.locator('.more').nth(1).click();
@@ -336,7 +374,7 @@ try {
   const header = page.locator('.gallery-header');
   await button(header,'Galerie einblenden').waitFor();
   assert.equal(await page.locator('.grid, .tile').count(),0);
-  assert.equal(await header.locator('.gallery-status').count(),2);
+  assert.equal(await header.locator('.gallery-status[data-active]').count(),2);
   await screenshot('Ausgeblendet-und-gesperrt');
   await button(header,'Galerie entsperren').click();
   assert.equal(await button(header,'Galerie entsperren').count(),0);
@@ -347,7 +385,7 @@ try {
   assert.equal(await page.locator('article').count(),0);
   await button(page,'Abbrechen').click();
   await toggle(page,'Galerie einblenden');
-  assert.equal(await header.locator('.gallery-status').count(),0);
+  assert.equal(await header.locator('.gallery-status[data-active]').count(),0);
   assert.equal(await page.locator('article').count(),2);
   assert.equal(await page.locator('.tile.add').count(),1);
   await toggle(page,'Galerie ausblenden');
@@ -404,7 +442,21 @@ try {
   const photoBox = root => root.locator('.photo').first().boundingBox();
   const originalBox = await photoBox(page);
   const originalHeight = (await page.locator('article').first().boundingBox()).height;
+  const customImageCSS = '.rn-editor .rem-text img { border-radius: 8px; } img { border-radius: 8px !important; }';
+  await page.addStyleTag({content:customImageCSS});
   assert.equal(await page.locator('.caption').count(),2);
+  assert.equal(await page.locator('.caption svg').count(),0);
+  assert.deepEqual(await page.locator('.caption').allTextContents(), await page.locator('.open').evaluateAll(buttons => buttons.map(btn => btn.getAttribute('aria-label'))));
+  const corners = locator => locator.evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomRightRadius,style.borderBottomLeftRadius];
+  });
+  assert.deepEqual(await corners(page.locator('.photo').first()), ['9px','9px','0px','0px']);
+  assert.deepEqual(await corners(page.locator('.photo img').first()), ['9px','9px','0px','0px']);
+  assert.deepEqual(await corners(page.locator('.caption').first()), ['0px','0px','9px','9px']);
+  await page.evaluate(() => { const outside = document.createElement('img'); outside.id = 'outside-gallery'; document.body.appendChild(outside); });
+  assert.deepEqual(await corners(page.locator('#outside-gallery')), ['8px','8px','8px','8px']);
+  await page.locator('#outside-gallery').evaluate(el => el.remove());
   await settings(page).click();
   await button(page,'Dokumentenzeile einblenden').waitFor();
   assert.deepEqual(await page.locator('.settings-menu button').allTextContents(), [
@@ -418,6 +470,7 @@ try {
   assert.deepEqual(await photoBox(page),originalBox);
   assert.equal((await page.locator('article').first().boundingBox()).height,originalHeight-36);
   assert.equal(await page.locator('.photo').first().evaluate(el=>getComputedStyle(el).borderBottomLeftRadius),'9px');
+  assert.deepEqual(await corners(page.locator('.photo img').first()), ['9px','9px','9px','9px']);
   await screenshot('Nur-Bilder');
   await page.locator('.photo').nth(1).hover();
   assert.deepEqual(await dotsVisible(), [false, true]);
@@ -665,7 +718,7 @@ try {
           host.style.top = a.top + 'px';
           const rich = document.createElement('div');
           rich.className = a.externalProps.className;
-          rich.innerHTML = '<div style="width:29px;height:20px"><img style="width:1400px;height:900px;margin-left:90px"/></div>';
+          rich.innerHTML = '<div style="width:29px;height:20px;border-radius:8px"><img style="width:1400px;height:900px;margin-left:90px;border-radius:8px"/></div>';
           rich.querySelector('img').src = window.testImage;
           host.appendChild(rich);
           document.body.appendChild(host);
@@ -702,6 +755,7 @@ try {
         case 'getFocusedRem':
           response = docs[focusId];
           break;
+        case 'registerStringSetting':
         case 'registerDropdownSetting':
         case 'registerNumberSetting':
           if (evt.source === document.querySelector('#index').contentWindow)
@@ -861,12 +915,16 @@ try {
   assert.equal(config.location, 'UnderRemEditor');
   assert.equal(config.options.powerupFilter, 'bildergalerie');
   assert.deepEqual(await page.evaluate(() => pluginSettings),{
+    'gallery-default-title':'Galerie',
     'gallery-default-tile-size':'medium',
     'gallery-tile-small-width':160, 'gallery-tile-small-height':128,
     'gallery-tile-medium-width':208, 'gallery-tile-medium-height':154,
     'gallery-tile-large-width':320, 'gallery-tile-large-height':218,
     'gallery-preview-width':600, 'gallery-preview-height':400,
   });
+  const titleSetting = await page.evaluate(() => calls.find(([m])=>m.endsWith('.registerStringSetting'))[1]);
+  assert.equal(titleSetting.title,'Standard-Galerietitel');
+  assert.equal(titleSetting.defaultValue,'Galerie');
   const dropdown = await page.evaluate(() => calls.find(([m])=>m.endsWith('.registerDropdownSetting'))[1]);
   assert.equal(dropdown.title,'Kachelgröße für neue Galerien');
   assert.deepEqual(dropdown.options.map(o => [o.label,o.value]), [
@@ -877,7 +935,7 @@ try {
   const alignment = await page.evaluate(() => {
     const pane = document.createElement('div');
     pane.style.cssText = 'position:absolute;top:0;left:0;font:14px sans-serif';
-    const settings = calls.filter(([m])=>/\.register(Number|Dropdown)Setting$/.test(m)).map(([,s])=>s);
+    const settings = calls.filter(([m])=>/\.register(Number|Dropdown|String)Setting$/.test(m)).map(([,s])=>s);
     for (const setting of [...settings, {title:'Andere Einstellung',description:'Fremdes Plugin'}]) {
       const row = document.createElement('div');
       row.className = 'rn-settings__setting settings-page__option';
@@ -886,6 +944,7 @@ try {
       row.innerHTML = '<div hidden></div><div style="display:flex;flex-wrap:wrap;gap:16px;flex-grow:1">' +
         '<div class="settings-page__text" style="flex:1 1 auto"><strong></strong><div></div></div>' +
         (setting.options ? '<span style="display:flex"><button>Mittel</button></span>' :
+          typeof setting.defaultValue === 'string' ? '<span style="display:flex"><input type="text" style="min-width:180px"></span>' :
           '<span class="rn-number-input" style="display:flex;flex-direction:column-reverse"><div style="min-width:120px;display:flex"><input type="number" style="min-width:0;width:100%"></div></span>') +
         '</div>';
       row.querySelector('strong').textContent = setting.title;
@@ -903,11 +962,48 @@ try {
     return {outside,sizes};
   });
   assert.equal(alignment.outside,'flex');
-  for (const positions of alignment.sizes) assert.deepEqual(positions,Array(9).fill(0));
-  console.log('Alle neun Plugin-Felder bei 280, 420 und 780 px rechtsbündig, andere Einstellungen unverändert');
+  for (const positions of alignment.sizes) assert.deepEqual(positions,Array(10).fill(0));
+  console.log('Alle zehn Plugin-Felder bei 280, 420 und 780 px rechtsbündig, andere Einstellungen unverändert');
   await page.evaluate(() => window.action());
   await page.waitForFunction(() => docs.a.code === 'bildergalerie');
   assert.equal(await page.evaluate(() => docs.a.text[0]), 'Galerie');
+  assert.equal(await page.evaluate(() => synced['gallery-title-v1-a']), 'Galerie');
+  await page.evaluate(() => {
+    pluginSettings['gallery-default-title'] = '  Meine Bilder  ';
+    docs.titleTest = { _id:'titleTest', text:[], parent:null, children:[] };
+    window.focusId = 'titleTest';
+    action();
+  });
+  await page.waitForFunction(() => docs.titleTest.code === 'bildergalerie');
+  assert.deepEqual(await page.evaluate(() => [docs.titleTest.text[0],synced['gallery-title-v1-titleTest'],synced['gallery-title-v1-a']]),
+    ['Meine Bilder','Meine Bilder','Galerie']);
+  await page.evaluate(() => {
+    pluginSettings['gallery-default-title'] = 'Andere Galerie';
+    docs.withText = { _id:'withText', text:['Eigene Notiz'], parent:null, children:[] };
+    window.focusId = 'withText';
+    action();
+  });
+  await page.waitForFunction(() => docs.withText.code === 'bildergalerie');
+  assert.deepEqual(await page.evaluate(() => [docs.withText.text[0],synced['gallery-title-v1-withText'],synced['gallery-title-v1-titleTest']]),
+    ['Eigene Notiz','Andere Galerie','Meine Bilder']);
+  await page.evaluate(() => { window.galleryId = 'titleTest'; mount('galerie'); });
+  const titleTestRoot = page.frameLocator('#galerie');
+  await button(titleTestRoot,'Meine Bilder').waitFor();
+  await page.evaluate(() => {
+    pluginSettings['gallery-default-title'] = '   ';
+    docs.emptyTitle = { _id:'emptyTitle', text:[], parent:null, children:[] };
+    window.focusId = 'emptyTitle';
+    action();
+  });
+  await page.waitForFunction(() => docs.emptyTitle.code === 'bildergalerie');
+  assert.equal(await page.evaluate(() => synced['gallery-title-v1-emptyTitle']), 'Galerie');
+  await page.evaluate(() => {
+    for (const id of ['titleTest','withText','emptyTitle']) delete docs[id];
+    pluginSettings['gallery-default-title'] = 'Galerie';
+    window.galleryId = window.focusId = 'a';
+    document.getElementById('gallery-container').remove();
+  });
+  console.log('Standard-Galerietitel: neue Galerien, bestehende Titel, leere Eingabe und vorhandener Rem-Text OK');
   const savedSize = id => page.evaluate(id => synced['gallery-display-v1-'+id]?.hoverSize,id);
   const savedTileSize = id => page.evaluate(id => synced['gallery-display-v1-'+id]?.tileSize,id);
   assert.equal(await savedTileSize('a'),'medium');
@@ -989,6 +1085,20 @@ try {
   await nativeRows.last().waitFor({state:'hidden',timeout:3000});
   assert.equal(await visibleRows.count(),0);
   assert.equal(await root.locator('.tile:not(.add)').count(),2);
+  const cardTitles = () => root.locator('.open').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  const initialDocs = await page.evaluate(() => JSON.stringify(docs));
+  await button(root,'Erstes Dokument').dragTo(button(root,'Zweites Dokument'), { targetPosition: { x: 150, y: 40 } });
+  await page.waitForFunction(() => synced['gallery-card-order-v1-first']?.join(',') === 'rem902,rem901');
+  assert.deepEqual(await cardTitles(), ['Zweites Dokument','Erstes Dokument']);
+  assert.equal(await page.evaluate(() => JSON.stringify(docs)), initialDocs);
+  await page.evaluate(() => mount('galerie'));
+  await button(root,'Erstes Dokument').waitFor();
+  assert.deepEqual(await cardTitles(), ['Zweites Dokument','Erstes Dokument']);
+  await toggle(root,'Galerie sperren');
+  await root.locator('.open[draggable=false]').first().waitFor();
+  await button(root,'Galerie entsperren').click();
+  await root.locator('.open[draggable=true]').first().waitFor();
+  console.log('Drag & Drop in RemNote: Reihenfolge gespeichert, nach Neuladen erhalten, Dokumente unverändert und Sperre OK');
   await button(root,'Optionen für Erstes Dokument').click();
   await (await sizeEditor(root,[710,490])).save(320,210);
   await page.waitForFunction(() => synced['gallery-display-v1-first'].hoverOverrides?.rem901?.width === 320);
@@ -1103,6 +1213,10 @@ try {
   await toggle(root,'Dokumentenzeile einblenden');
   await nativeRows.first().waitFor();
   await addCard('Drittes Dokument',false);
+  assert.deepEqual(await cardTitles(), ['Zweites Dokument','Erstes Dokument','Drittes Dokument']);
+  await button(root,'Drittes Dokument').dragTo(button(root,'Zweites Dokument'), { targetPosition: { x: 30, y: 40 } });
+  await page.waitForFunction(() => synced['gallery-card-order-v1-first']?.join(',') === 'rem903,rem902,rem901');
+  assert.deepEqual(await cardTitles(), ['Drittes Dokument','Zweites Dokument','Erstes Dokument']);
   assert.ok(await page.evaluate(() => heightAtInsertion > 0));
   assert.equal(await visibleRows.count(),3);
   await toggle(root,'Dokumentenzeile ausblenden');
@@ -1223,7 +1337,10 @@ try {
   await button(root, 'Abbrechen').click();
   await topAdd(root).click();
   assert.equal(await root.locator('form').count(),1);
-  assert.ok(await root.getByLabel('Dokumenttitel').evaluate(el=>el===document.activeElement));
+  await page.waitForFunction(() => {
+    const doc = document.querySelector('#galerie')?.contentDocument;
+    return doc?.activeElement?.getAttribute('aria-label') === 'Dokumenttitel';
+  });
   await screenshot('Formular');
   await root.locator('input[type=file]').setInputFiles(file);
   await root.locator('.picker img').waitFor();
@@ -1253,7 +1370,7 @@ try {
   await button(root.locator('header'),'Galerie einblenden').click();
   await button(root, 'Testkarte').locator('img').waitFor();
   await root.locator('.tile.add').waitFor();
-  assert.equal(await root.locator('.gallery-status').count(),0);
+  assert.equal(await root.locator('.gallery-status[data-active]').count(),0);
   await page.evaluate(()=>{window.withOverlay=false;});
   const beforeHiding = await photoBox(root);
   await toggle(root, 'Dokumententitel ausblenden');
@@ -1530,6 +1647,7 @@ try {
     await button(root, 'Bild einpassen').click();
     await picture.locator('img[style*="contain"]').waitFor();
   }
+  await page.addStyleTag({content:customImageCSS});
   await page.evaluate(src => { window.testImage = src }, alternative);
   await replaceImage('%LOCAL_FILE%internal');
   const embed = page.locator('[data-embed] img');
@@ -1543,6 +1661,11 @@ try {
     await checkFrame(embed, fit);
   };
   await verifyNative();
+  const nativeLayers = page.locator('[data-embed] .rn-bildergalerie-preview, [data-embed] .rn-bildergalerie-preview :has(img), [data-embed] .rn-bildergalerie-preview img');
+  const checkNativeCorners = async expected => {
+    for (const layer of await nativeLayers.all()) assert.deepEqual(await corners(layer), expected);
+  };
+  await checkNativeCorners(['9px','9px','0px','0px']);
   const nativeCutout = async (visible) => page.waitForFunction(value => {
     const preview = document.querySelector('[data-embed] .rn-bildergalerie-preview');
     return preview && (getComputedStyle(preview).clipPath !== 'none') === value;
@@ -1573,9 +1696,12 @@ try {
   await toggle(root,'Dokumententitel ausblenden');
   await page.locator('[data-embed] .rn-bildergalerie-rounded').waitFor();
   await verifyNative();
+  await checkNativeCorners(['9px','9px','9px','9px']);
   await toggle(root,'Dokumententitel einblenden');
   await page.locator('[data-embed] .rn-bildergalerie-rounded').waitFor({state:'detached'});
   await verifyNative();
+  await checkNativeCorners(['9px','9px','0px','0px']);
+  console.log('Kachel-Ecken bei sichtbaren und ausgeblendeten Dokumententiteln für normale und native Bilder OK');
   await page.setViewportSize({ width: 406, height: 480 });
   // The cover keeps its size even as the add tile wraps. Wait for the
   // host to apply the extra row before measuring the menu's effect.

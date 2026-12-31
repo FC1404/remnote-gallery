@@ -4,11 +4,12 @@ import { floatingMenu } from '../overflow';
 import { renderWidget, usePlugin, useTrackerPlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { DocumentImage } from '../DocumentImage';
 import { Gallery, Card } from '../Gallery';
-import { defaultView, GalleryView, isTileSize, readTileDimensions, viewKey } from '../galleryPreferences';
+import { defaultGalleryTitle, defaultView, GalleryView, isTileSize, readTileDimensions, titleKey, viewKey } from '../galleryPreferences';
 import { documentCode, readCover, writeCover } from '../documentCover';
 import { imageMode, ImageMode } from '../imageMode';
+import { moveCard, orderCards } from '../cardOrder';
 
-const titleKey = (id: string) => 'gallery-title-v1-' + id;
+const orderKey = (id: string) => 'gallery-card-order-v1-' + id;
 const modesKey = (id: string) => 'gallery-image-modes-v1-' + id;
 type Modes = { defaultMode: ImageMode; overrides: Record<string, ImageMode> };
 
@@ -25,7 +26,7 @@ function Widget() {
         const ctx = await api.widget.getWidgetContext<WidgetLocation.UnderRemEditor>();
         const parent = await api.rem.findOne(ctx.remId);
         if (!parent) return null;
-        const name = (await api.storage.getSynced<string>(titleKey(parent._id)))?.trim() || 'Galerie';
+        const name = (await api.storage.getSynced<string>(titleKey(parent._id)))?.trim() || defaultGalleryTitle;
         const view = { ...defaultView, ...await api.storage.getSynced<GalleryView>(viewKey(parent._id)) };
         if (!isTileSize(view.tileSize)) view.tileSize = 'medium';
         const tileDimensions = await readTileDimensions(api, view.tileSize);
@@ -47,12 +48,13 @@ function Widget() {
           }),
         );
         const documents = cards.filter((d): d is Card => !!d);
+        const order = await api.storage.getSynced<unknown>(orderKey(parent._id));
         // Track RemNote reopening a branch after inserting or moving a document.
         // Never fold mixed branches, as that would also hide ordinary notes.
         const fold = !view.showRow && documents.length > 0 && documents.length === list.length;
         const needsFold = fold && !(await parent.isCollapsed(parent._id).catch(() => false));
         return { id: parent._id, name, view, tileDimensions, modes, rowName, parentId: parent.parent,
-          childIds: list.map(child => child._id), cards: documents, needsFold };
+          childIds: list.map(child => child._id), cards: orderCards(documents, order), needsFold };
       } catch {
         return null;
       }
@@ -190,6 +192,25 @@ function Widget() {
         refresh();
       }}
       cards={gallery.cards}
+      reorder={async (source, target, side) => {
+        const parent = await plugin.rem.findOne(gallery.id);
+        if (!parent || !(await parent.hasPowerup('bildergalerie')))
+          throw Error('Die Galerie ist nicht mehr verfügbar.');
+        const currentView = await plugin.storage.getSynced<GalleryView>(viewKey(gallery.id));
+        if (currentView?.locked) throw Error('Die Galerie ist gesperrt.');
+        const children = await parent.getChildrenRem();
+        const documents = (await Promise.all(children.map(async doc =>
+          await doc.isDocument() ? { id: doc._id } : null))).filter((doc): doc is { id: string } => !!doc);
+        const key = orderKey(gallery.id);
+        const ordered = orderCards(documents, await plugin.storage.getSynced<unknown>(key));
+        if (!ordered.some(doc => doc.id === source) || !ordered.some(doc => doc.id === target)) {
+          refresh();
+          throw Error('Die Galerie hat sich geändert. Bitte versuche es erneut.');
+        }
+        const next = moveCard(ordered, source, target, side);
+        if (next !== ordered) await plugin.storage.setSynced(key, next.map(doc => doc.id));
+        refresh();
+      }}
       renderDocumentImage={(cover, overlayOpen, rounded) => (
         <DocumentImage key={JSON.stringify([cover.imageId, cover.documentImage?.imgId, cover.src])}
           cover={cover} overlayOpen={overlayOpen} rounded={rounded} />

@@ -2,6 +2,8 @@ import type { ReactRNPlugin } from '@remnote/plugin-sdk';
 import type { PreviewSize } from './HoverPreview';
 
 export const viewKey = (id: string) => 'gallery-display-v1-' + id;
+export const titleKey = (id: string) => 'gallery-title-v1-' + id;
+export const defaultGalleryTitle = 'Galerie';
 export const defaultSize: PreviewSize = { width: 600, height: 400 };
 export const tileSizes = ['small', 'medium', 'large'] as const;
 export type TileSize = typeof tileSizes[number];
@@ -31,6 +33,7 @@ export const defaultView: GalleryView = {
 const widthId = 'gallery-preview-width';
 const heightId = 'gallery-preview-height';
 const defaultTileId = 'gallery-default-tile-size';
+const defaultTitleId = 'gallery-default-title';
 
 // RemNote uses each setting's title as its row's data-cy attribute. Scope the
 // layout to these exact titles so other plugins and built-in controls stay intact.
@@ -57,6 +60,7 @@ function gallerySettingsCSS(titles: string[]) {
       max-width: 100% !important;
       margin-inline: 0 !important;
     }
+    ${row} input[type="text"],
     ${row} > .rn-number-input,
     ${row} > .rn-number-input > :has(input[type="number"]) {
       box-sizing: border-box !important;
@@ -67,10 +71,17 @@ function gallerySettingsCSS(titles: string[]) {
 }
 
 export async function registerGallerySettings(plugin: ReactRNPlugin) {
-  const defaultTitle = 'Kachelgröße für neue Galerien';
-  const titles = [defaultTitle];
+  const galleryTitle = 'Standard-Galerietitel';
+  const tileTitle = 'Kachelgröße für neue Galerien';
+  const titles = [galleryTitle, tileTitle];
+  await plugin.settings.registerStringSetting({
+    id: defaultTitleId,
+    title: galleryTitle,
+    description: 'Titel für neu eingefügte Galerien. Bestehende Galerien behalten ihren Titel.',
+    defaultValue: defaultGalleryTitle,
+  });
   await plugin.settings.registerDropdownSetting({
-    id: defaultTileId, title: defaultTitle,
+    id: defaultTileId, title: tileTitle,
     description: 'Bestehende Galerien behalten ihre Auswahl.',
     defaultValue: defaultView.tileSize,
     options: tileSizes.map(size => ({ key: size, label: tilePresets[size].label, value: size })),
@@ -122,6 +133,16 @@ export async function readTileDimensions(plugin: SettingsReader, size: TileSize)
     readPixels(plugin, tileSetting(size, 'height'), preset.height, 80),
   ]);
   return { width, height };
+}
+
+export async function initializeGalleryTitle(plugin: ReactRNPlugin, remId: string) {
+  const key = titleKey(remId);
+  const savedTitle = await plugin.storage.getSynced<unknown>(key);
+  if (typeof savedTitle === 'string' && savedTitle.trim()) return savedTitle.trim();
+  const setting = await plugin.settings.getSetting<unknown>(defaultTitleId).catch(() => undefined);
+  const name = (typeof setting === 'string' && setting.trim()) || defaultGalleryTitle;
+  await plugin.storage.setSynced(key, name);
+  return name;
 }
 
 export async function initializeGalleryView(plugin: ReactRNPlugin, remId: string) {

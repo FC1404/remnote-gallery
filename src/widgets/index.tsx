@@ -1,7 +1,7 @@
 import { AppEvents, declareIndexPlugin, ReactRNPlugin, WidgetLocation } from '@remnote/plugin-sdk';
 import { sectionCode, documentCode } from '../documentCover';
 import { menuWidth, settingsWidth } from '../overflow';
-import { initializeGalleryView, registerGallerySettings } from '../galleryPreferences';
+import { defaultGalleryTitle, initializeGalleryTitle, initializeGalleryView, registerGallerySettings } from '../galleryPreferences';
 
 const code = 'bildergalerie';
 
@@ -74,8 +74,13 @@ async function activate(plugin: ReactRNPlugin) {
       pointer-events: none !important;
     }
     .rn-bildergalerie-preview {
-      border-radius: 9px 9px 0 0;
+      border-radius: 9px 9px 0 0 !important;
       contain: paint;
+    }
+    /* RemNote may round the image and its own nested wrappers independently. */
+    .rn-bildergalerie-preview :has(img),
+    .rn-bildergalerie-preview img {
+      border-radius: inherit !important;
     }
     .rn-bildergalerie-preview.rn-bildergalerie-menu {
       /* Leave the iframe's three-dot button accessible above the native image. */
@@ -87,7 +92,7 @@ async function activate(plugin: ReactRNPlugin) {
         calc(100% - 29px) 6px);
     }
     .rn-bildergalerie-preview img { object-fit: cover !important; object-position: center !important; }
-    .rn-bildergalerie-preview.rn-bildergalerie-rounded { border-radius: 9px; }
+    .rn-bildergalerie-preview.rn-bildergalerie-rounded { border-radius: 9px !important; }
     .rn-bildergalerie-preview.rn-bildergalerie-contain img { object-fit: contain !important; }
     .rn-bildergalerie-preview.rn-bildergalerie-fill img { object-fit: fill !important; }
   `).catch(() => undefined);
@@ -133,10 +138,12 @@ async function activate(plugin: ReactRNPlugin) {
       try {
         const rem = await plugin.focus.getFocusedRem();
         if (!rem) return plugin.app.toast('Setze den Cursor in eine Zeile und wähle /Galerie.');
+        const exists = await rem.hasPowerup(code);
+        const name = exists ? defaultGalleryTitle : await initializeGalleryTitle(plugin, rem._id);
         // Keep existing text, references and formatting intact.
         if (!rem.text?.some((part) => typeof part !== 'string' || part.trim().length > 0))
-          await rem.setText(['Galerie']);
-        if (!(await rem.hasPowerup(code))) {
+          await rem.setText([name]);
+        if (!exists) {
           await initializeGalleryView(plugin, rem._id);
           await rem.addPowerup(code);
         }

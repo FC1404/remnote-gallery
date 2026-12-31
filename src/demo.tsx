@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { Gallery, Card } from './Gallery';
+import { moveCard } from './cardOrder';
 import { defaultView, GalleryView } from './galleryPreferences';
 import { Icon } from './icons';
 import hills from './berge.svg';
@@ -86,6 +87,7 @@ function DemoView() {
             deleteGallery={async () => persist({ name: '', cards: [], notes: {}, deleted: true })}
             rename={async name => persist({ ...data, name })}
             cards={data.cards}
+            reorder={async (source, target, side) => persist({ ...data, cards: moveCard(data.cards, source, target, side) })}
             open={async (card) => select(card.id)}
             save={async (card, title, cover) => {
               const next = { id: card?.id || crypto.randomUUID(), title,

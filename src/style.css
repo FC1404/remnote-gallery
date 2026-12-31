@@ -139,6 +139,23 @@ svg {
 }
 [data-scroll-tiles] .grid { overflow-x: auto; }
 .tile.active { z-index: 3; }
+.open[draggable="true"] { cursor: grab; }
+.card-dragging { opacity: 0.45; }
+.card-dragging .open { cursor: grabbing; }
+.card-drop-before::before, .card-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--page);
+  z-index: 4;
+  pointer-events: none;
+}
+.card-drop-before::before { left: -2px; }
+.card-drop-after::after { right: -2px; }
 .narrow-tiles .options .menu { max-width: min(210px, calc(100cqw - 16px)); }
 .editing .actions button, .upload { overflow-wrap: anywhere; }
 .tile:hover,
@@ -165,6 +182,7 @@ svg {
   align-items: center;
   position: relative;
   overflow: hidden;
+  border-radius: 9px 9px 0 0;
 }
 .photo img,
 .upload img {
@@ -177,7 +195,10 @@ svg {
   object-fit: cover;
   pointer-events: none;
 }
+/* Gallery corners take precedence over general RemNote image CSS. */
+.photo img { border-radius: 9px 9px 0 0 !important; }
 .titles-off .photo { border-radius: 9px; }
+.titles-off .photo img { border-radius: 9px !important; }
 .photo > svg { width: 25px; height: 25px; }
 .gallery-native {
   position: absolute;
@@ -197,16 +218,11 @@ svg {
   overflow: hidden;
   height: var(--caption-height);
   padding: 0 10px;
+  border-radius: 0 0 9px 9px;
   display: flex;
   align-items: center;
-  gap: 7px;
   font-weight: 550;
   letter-spacing: -0.14px;
-}
-.caption svg {
-  color: var(--sub);
-  width: 16px;
-  height: 16px;
 }
 .caption span {
   overflow: hidden;
@@ -575,15 +591,24 @@ body.preview {
   min-width: 0;
   gap: 2px;
 }
-.gallery-status {
+.gallery-status,
+.gallery-edit {
   flex: none;
   width: 24px;
   height: 24px;
   border-radius: 6px;
   color: var(--sub);
 }
+@media (hover: hover) and (pointer: fine) {
+  .gallery-heading:not(:hover):not(:has(:focus-visible)) :is(.gallery-status:not([data-active]), .gallery-edit) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .gallery-status:enabled:hover,
-.gallery-status:focus-visible {
+.gallery-status:focus-visible,
+.gallery-edit:enabled:hover,
+.gallery-edit:focus-visible {
   background: var(--hover);
   color: var(--ink);
 }
@@ -694,14 +719,6 @@ body.preview {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.gallery-header h2 button svg {
-  opacity: 0;
-  color: var(--sub);
-}
-.gallery-header h2 button:enabled:hover svg,
-.gallery-header h2 button:focus-visible svg {
-  opacity: 1;
 }
 .title-input {
   height: var(--control-size);

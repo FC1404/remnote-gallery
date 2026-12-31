@@ -7,6 +7,7 @@ import { Icon } from './icons';
 import { CardActions, menuItems, OpenOverflow } from './cardActions';
 import { imageMode, ImageMode } from './imageMode';
 import type { RichTextImageInterface } from '@remnote/plugin-sdk';
+import type { DropSide } from './cardOrder';
 
 export type Cover = {
   src?: string;
@@ -34,6 +35,7 @@ type Props = {
   defaultMode?: ImageMode;
   rowName?: string;
   cards: Card[];
+  reorder: (source: string, target: string, side: DropSide) => Promise<void>;
   open: (card: Card) => Promise<void>;
   save: (card: Card | null, title: string, cover: Cover) => Promise<void | string>;
   renderDocumentImage?: (cover: Cover, overlayOpen: boolean, rounded: boolean) => React.ReactNode;
@@ -44,7 +46,7 @@ function message(e: unknown) {
   return 'Aktion fehlgeschlagen. Prüfe die Verbindung und die Schreibrechte.';
 }
 export function Gallery({ name, rename, cards, open, save, renderDocumentImage, view, tileDimensions, changeView, deleteGallery,
-  deleteDocument, applyMode, defaultMode, rowName, openOverflow, openPreview }: Props) {
+  deleteDocument, applyMode, defaultMode, rowName, openOverflow, openPreview, reorder }: Props) {
   const [settings, setSettings] = useState<{ info: SettingsInfo; remove: Props['deleteGallery'] } | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
   const modes = new Set(cards.filter(card => card.cover.src).map(card => imageMode(card.cover)));
@@ -138,6 +140,11 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
   const file = useRef<HTMLInputElement>(null);
   const dots = useRef<HTMLButtonElement | null>(null);
   const add = useRef<HTMLButtonElement>(null);
+  function beginTitle() {
+    setMenu(null);
+    setNameError('');
+    setDraft(name);
+  }
   async function finishTitle(value: string) {
     const next = value.trim() || 'Galerie';
     setDraft(null);
@@ -266,9 +273,9 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
       case 'fill': return run(() => save(card, card.title, { ...card.cover, mode: id }));
     }
   }
-  function toggleView(key: 'showRow' | 'showTitles' | 'tilesHidden' | 'locked' | 'hoverPreview') {
+  function toggleView(key: 'showRow' | 'showTitles' | 'tilesHidden' | 'locked' | 'hoverPreview', focusSettings = true) {
     closeSettings();
-    settingsButton.current?.focus({ preventScroll: true });
+    if (focusSettings) settingsButton.current?.focus({ preventScroll: true });
     void run(() => changeView({ ...view, [key]: !view[key] }));
   }
   function chooseAll(mode: string) {
@@ -316,7 +323,23 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
   }
   const editing = !!edit || busy;
   const [hover, setHover] = useState<HoverTarget | null>(null);
-  const allowHover = !view.tilesHidden && view.hoverPreview && !editing && !settings && !menu && !deleting && draft === null;
+  const [draggedCard, setDraggedCard] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: DropSide } | null>(null);
+  const dragSource = useRef<string | null>(null);
+  const canReorder = !view.locked && !view.tilesHidden && !editing && !settings && !menu && !deleting && draft === null && cards.length > 1;
+  function sideOfTile(event: React.DragEvent<HTMLElement>): DropSide {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return event.clientX < bounds.left + bounds.width / 2 ? 'before' : 'after';
+  }
+  function endCardDrag() {
+    dragSource.current = null;
+    setDraggedCard(null);
+    setDropTarget(null);
+  }
+  useEffect(() => {
+    if (!canReorder || (draggedCard && !cards.some(card => card.id === draggedCard))) endCardDrag();
+  }, [canReorder, cards, draggedCard]);
+  const allowHover = !draggedCard && !view.tilesHidden && view.hoverPreview && !editing && !settings && !menu && !deleting && draft === null;
   useEffect(() => {
     if (!allowHover || (hover && !cards.some(c => c.id === hover.id && c.cover.src === hover.src)))
       setHover(null);
@@ -427,6 +450,16 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
     '--tile-width': width + 'px',
     '--tile-height': height + 'px',
   } as React.CSSProperties;
+  const titleControls = [
+    { key: 'tilesHidden', active: view.tilesHidden, size: 16,
+      label: view.tilesHidden ? 'Galerie einblenden' : 'Galerie ausblenden',
+      icon: view.tilesHidden ? 'eyeOff' : 'eye' },
+    { key: 'locked', active: view.locked, size: 14,
+      label: view.locked ? 'Galerie entsperren' : 'Galerie sperren',
+      icon: view.locked ? 'lock' : 'unlock' },
+  ] as const;
+  // Keep the active status symbols next to the title even outside hover.
+  const orderedControls = [...titleControls].sort((a, b) => Number(b.active) - Number(a.active));
   return (
     <div ref={galleryRef} className={'gallery' + (view.showTitles ? '' : ' titles-off') + (width < 208 ? ' narrow-tiles' : '')}
       data-tile-size={view.tileSize} style={tileStyle}>
@@ -437,25 +470,24 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
               <button type="button" ref={titleButton}
                 title={view.locked ? 'Galerie gesperrt' : 'Galerie umbenennen'}
                 disabled={view.locked || naming || editing}
-                onClick={() => { setMenu(null); setNameError(''); setDraft(name); }}>
+                onClick={beginTitle}>
                 <span>{name}</span>
-                {!view.locked && !view.tilesHidden && <Icon name="edit" size={13} />}
               </button>
             </h2>
-            {view.tilesHidden && (
-              <button type="button" className="gallery-status" disabled={editing}
-                title="Galerie einblenden" aria-label="Galerie einblenden"
-                onClick={() => toggleView('tilesHidden')}>
-                <Icon name="eyeOff" size={16} />
+            {!view.locked && !view.tilesHidden && (
+              <button type="button" className="gallery-edit" disabled={naming || editing} tabIndex={-1}
+                title="Galerie umbenennen" aria-label="Galerie umbenennen" onClick={beginTitle}>
+                <Icon name="edit" size={13} />
               </button>
             )}
-            {view.locked && (
-              <button type="button" className="gallery-status" disabled={editing}
-                title="Galerie entsperren" aria-label="Galerie entsperren"
-                onClick={() => toggleView('locked')}>
-                <Icon name="lock" size={14} />
+            {orderedControls.map(control => (
+              <button key={control.key} type="button" className="gallery-status" disabled={editing}
+                data-active={control.active ? '' : undefined}
+                title={control.label} aria-label={control.label}
+                onClick={() => toggleView(control.key, false)}>
+                <Icon name={control.icon} size={control.size} />
               </button>
-            )}
+            ))}
           </div>
         ) : (
           <input className="title-input" aria-label="Galerietitel" autoFocus
@@ -531,10 +563,44 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
           edit?.card?.id === card.id ? (
             <React.Fragment key={card.id}>{form}</React.Fragment>
           ) : (
-            <article className={'tile' + (menu === card.id ? ' active' : '')} key={card.id}>
+            <article className={'tile' + (menu === card.id ? ' active' : '') +
+              (draggedCard === card.id ? ' card-dragging' : '') +
+              (dropTarget?.id === card.id ? ' card-drop-' + dropTarget.side : '')}
+              key={card.id}
+              onDragOver={event => {
+                if (!canReorder || !dragSource.current) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                if (dragSource.current === card.id) { setDropTarget(null); return; }
+                const side = sideOfTile(event);
+                setDropTarget(target => target?.id === card.id && target.side === side ? target : { id: card.id, side });
+              }}
+              onDragLeave={event => {
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                setDropTarget(target => target?.id === card.id ? null : target);
+              }}
+              onDrop={event => {
+                const source = dragSource.current;
+                if (!canReorder || !source) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const side = sideOfTile(event);
+                endCardDrag();
+                if (source !== card.id) void run(() => reorder(source, card.id, side));
+              }}>
               <button
                 disabled={editing || deleting?.id === card.id}
                 className="open"
+                draggable={canReorder}
+                onDragStart={event => {
+                  if (!canReorder) { event.preventDefault(); return; }
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('application/x-remnote-gallery-card', card.id);
+                  dragSource.current = card.id;
+                  setDraggedCard(card.id);
+                  setHover(null);
+                }}
+                onDragEnd={endCardDrag}
                 title={view.hoverPreview && card.cover.src ? undefined : card.title}
                 onPointerEnter={event => {
                   if (!allowHover || !card.cover.src || event.pointerType !== 'mouse' || event.buttons) return;
@@ -551,7 +617,6 @@ export function Gallery({ name, rename, cards, open, save, renderDocumentImage, 
                   {picture(card.cover, menu === card.id || deleting?.id === card.id)}
                 </span>
                 {view.showTitles && <span className="caption">
-                  <Icon name="file" size={16} />
                   <span>{card.title}</span>
                 </span>}
               </button>

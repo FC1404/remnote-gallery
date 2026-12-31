@@ -7,11 +7,11 @@
   "version": {
     "major": 1,
     "minor": 0,
-    "patch": 3
+    "patch": 4
   },
   "theme": [],
   "enableOnMobile": false,
-  "description": "Mit /Galerie zeigst du Unterdokumente als Kacheln mit Titelbildern. Die Kachelgröße bleibt beim Umschalten der Seitenleiste gleich.",
+  "description": "Mit /Galerie zeigst du Unterdokumente als Kacheln mit Titelbildern. Sortiere per Drag & Drop, wähle einen Standardtitel und schalte Sichtbarkeit und Sperre direkt am Galerietitel um.",
   "requestNative": false,
   "requiredScopes": [
     {
