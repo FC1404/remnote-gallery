@@ -36,7 +36,13 @@ for (const name of ['index', 'galerie', 'kachelmenue', 'galeriemenue', 'bildvors
   writeFileSync('dist/' + name + '.css', '/* App.css */\n');
 }
 const css = readFileSync('src/style.css', 'utf8');
+// Make the sandbox independent of a cross-origin stylesheet request.
+const html = readFileSync('public/index.html', 'utf8');
+const link = '<link rel="stylesheet" href="App.css" />';
+if (!html.includes(link) || /<\/style/i.test(css)) throw new Error('Cannot inline gallery styles');
+writeFileSync('dist/index.html', html.replace(link, () => '<style>' + css + '</style>'));
 writeFileSync('dist/App.css', css);
+writeFileSync('dist/snippet.css', '/* Gallery styles are scoped to the widget. */\n');
 const preview = (
   await build({
     ...options,
@@ -54,7 +60,7 @@ writeFileSync(
     '</script></body></html>',
 );
 // Package only the plugin runtime and documentation at the archive root.
-assets.push('App.css');
+assets.push('App.css', 'snippet.css');
 if (existsSync('PluginZip.zip')) unlinkSync('PluginZip.zip');
 const zip = '../PluginZip.zip';
 if (process.platform === 'win32') {

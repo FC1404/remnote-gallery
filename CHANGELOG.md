@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+- Embed the existing gallery stylesheet in the widget HTML and ship a no-op snippet.css for the host.
+
 ## 1.0.5
 
 - Set the initial visibility of the RemNote row, card titles, hover previews, all gallery cards and the gallery lock in plugin settings. Also choose fit, cover or stretch as the initial image mode. These preferences are saved when a new gallery is inserted, and existing galleries keep their settings.

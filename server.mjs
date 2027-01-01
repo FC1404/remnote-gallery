@@ -19,7 +19,7 @@ const serve = async (req, res) => {
   const path = req.url.split('?')[0];
   const file = path === '/' ? 'index.html' : path.slice(1);
   if (
-    !/^(index\.html|Vorschau\.html|manifest\.json|logo\.svg|App\.css|(index|galerie|kachelmenue|galeriemenue|bildvorschau)(-sandbox)?\.(js|css))$/.test(
+    !/^(index\.html|Vorschau\.html|manifest\.json|logo\.svg|App\.css|snippet\.css|(index|galerie|kachelmenue|galeriemenue|bildvorschau)(-sandbox)?\.(js|css))$/.test(
       file,
     )
   )
